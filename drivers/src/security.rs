@@ -1,0 +1,154 @@
+//! Security configuration for TrustZone-enabled chips.
+//!
+//! # Introduction to TrustZone in ModusToolbox
+//!
+//! [TrustZone][trustzone] is an ARM feature that provides low-overhead software fault isolation by
+//! compartmentalizing an application into "secure" and "non-secure" sub-applications, and limiting
+//! access to memory and hardware peripherals based on the security state of the processor.
+//!
+//! Under TrustZone, the CPU core has two execution contexts with independent sets of registers:
+//! the secure- and non-secure context. Each bus transaction also has a "security" attribute bit
+//! indicating whether the transaction is a secure- or non-secure transaction. The secure context
+//! may issue either secure- or non-secure transactions, whereas the non-secure context may only
+//! issue non-secure transactions.
+//!
+//! On Infineon devices, every memory and peripheral region has a Memory Protection Controller
+//! (MPC) or Peripheral Protection Controller (PPC) that configures the region's security
+//! properties. MPCs and PPCs can be configured to allow access from either secure or non-secure
+//! transactions (but not both).
+//!
+//! Whether the CPU issues a secure- or non-secure transaction is a property of the address. On
+//! Infineon devices, bit 28 of the request address is used as a flag to determine the transaction
+//! type. If the non-secure context attempts to access an address with bit 28 set, it will result
+//! in a fault.
+//!
+//! # Interactions with drivers
+//!
+//! TODO
+//!
+//! [trustzone]: https://developer.arm.com/documentation/100690/0201/Arm-TrustZone-technology
+
+use crate::die;
+
+/// The address bit used to indicate secure- vs. non-secure access.
+#[cfg(trustzone)]
+pub const SECURE_ADDRESS_MASK: usize = 1 << 28;
+
+cfg_select! {
+    secure => {
+         /// The default security attribute for the application being built.
+        pub type Default = S;
+
+         /// The default security attribute for the application being built.
+         pub const DEFAULT: Default = S;
+    },
+     _ => {
+         /// The default security attribute for the application being built.
+        pub type Default = NS;
+
+         /// The default security attribute for the application being built.
+         pub const DEFAULT: Default = NS;
+    },
+}
+
+/// Trait representing a secure- or non-secure attribute.
+pub trait Security: Into<SecurityAttribute> + Copy + core::fmt::Debug {
+    /// Returns whether this is the secure attribute.
+    fn is_secure(&self) -> bool;
+
+    /// Returns whether this is the non-secure attribute.
+    fn is_nonsecure(&self) -> bool {
+        !self.is_secure()
+    }
+
+    // Transforms a memory address into the secure- or non-secure mapping depending on the value
+    /// of this security attribute.
+    fn map_addr(&self, addr: usize) -> usize {
+        cfg_select! {
+            trustzone => {
+                if self.is_secure() {
+                    addr | SECURE_ADDRESS_MASK
+                } else {
+                    addr & !SECURE_ADDRESS_MASK
+                }
+            },
+             _ => addr,
+        }
+    }
+}
+
+/// Helper trait for applying a security attribute to a register address.
+pub trait WithSecurity {
+    /// Applies a security attribute to the address referenced by `self`.
+    fn with_security(self, security: impl Security) -> Self;
+}
+
+impl<T: die::AsPtr + 'static> WithSecurity for &T {
+    fn with_security(self, security: impl Security) -> Self {
+        unsafe { T::from_ptr(security.map_addr(self.as_ptr() as usize) as *mut u8) }
+    }
+}
+
+/// Typestate for the secure attribute.
+#[cfg(trustzone)]
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct S;
+
+#[cfg(trustzone)]
+impl Security for S {
+    fn is_secure(&self) -> bool {
+        true
+    }
+}
+
+#[cfg(trustzone)]
+impl S {
+    /// Const version of SecurityAttribute::from(self).
+    pub const fn as_security_attribute(&self) -> SecurityAttribute {
+        SecurityAttribute::S
+    }
+}
+
+/// Typestate for the non-secure attribute.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct NS;
+
+impl Security for NS {
+    fn is_secure(&self) -> bool {
+        false
+    }
+}
+impl NS {
+    /// Const version of SecurityAttribute::from(self).
+    pub const fn as_security_attribute(&self) -> SecurityAttribute {
+        SecurityAttribute::NS
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+/// An enum representing a security attribute.
+pub enum SecurityAttribute {
+    /// The secure attribute.
+    #[cfg(trustzone)]
+    S,
+    /// The non-secure attribute.
+    NS,
+}
+
+impl Security for SecurityAttribute {
+    fn is_secure(&self) -> bool {
+        *self != SecurityAttribute::NS
+    }
+}
+
+#[cfg(trustzone)]
+impl From<S> for SecurityAttribute {
+    fn from(_: S) -> Self {
+        SecurityAttribute::S
+    }
+}
+impl From<NS> for SecurityAttribute {
+    fn from(_: NS) -> Self {
+        SecurityAttribute::NS
+    }
+}

@@ -1,0 +1,85 @@
+#[repr(C)]
+pub struct ExceptionFrame<'a> {
+    sp: &'a cortex_m_rt::ExceptionFrame,
+    r4: u32,
+    r5: u32,
+    r6: u32,
+    r7: u32,
+    r8: u32,
+    r9: u32,
+    r10: u32,
+    r11: u32,
+    nr: u32,
+}
+
+/// Hardfault handler.
+///
+/// Print a register dump and make a a semihosting-capable debug tool exit
+/// with an error.
+extern "C" fn unhandled_exception(frame: &ExceptionFrame) {
+    defmt::println!("Unhandled exception:");
+    defmt::println!(
+        "  \
+          r0: {:#010x}    r1: {:#010x}\n  \
+          r2: {:#010x}    r3: {:#010x}\n  \
+          r4: {:#010x}    r5: {:#010x}\n  \
+          r6: {:#010x}    r7: {:#010x}\n  \
+          r8: {:#010x}    r9: {:#010x}\n \
+         r10: {:#010x}   r11: {:#010x}\n \
+         r12: {:#010x}    sp: {:#010x}\n  \
+          pc: {:#010x}    lr: {:#010x}\n\
+        xpsr: {:#010x}   exc: {:#010x}",
+        frame.sp.r0(),
+        frame.sp.r1(),
+        frame.sp.r2(),
+        frame.sp.r3(),
+        frame.r4,
+        frame.r5,
+        frame.r6,
+        frame.r7,
+        frame.r8,
+        frame.r9,
+        frame.r10,
+        frame.r11,
+        frame.sp.r12(),
+        (frame.sp as *const _) as usize,
+        frame.sp.pc(),
+        frame.sp.lr(),
+        frame.sp.xpsr(),
+        frame.nr
+    );
+}
+
+core::arch::global_asm!(
+    "
+        .cfi_sections .debug_frame
+        .thumb_func
+        .global HardFault, DefaultHandler
+        .type DefaultHandler, %function
+        .cfi_startproc
+        HardFault:
+        DefaultHandler:
+            .cfi_offset xpsr, -4
+            .cfi_offset pc, -8
+            .cfi_offset lr, -12
+            .cfi_offset r12, -16
+            .cfi_offset r3, -20
+            .cfi_offset r2, -24
+            .cfi_offset r1, -28
+            .cfi_offset r0, -32
+
+            tst lr, 0x4
+            ite eq
+            mrseq r0, MSP
+            mrsne r0, PSP
+            mrs r12, IPSR
+            stmfd sp!, {{r0, r4, r5, r6, r7, r8, r9, r10, r11, r12}}
+            .cfi_def_cfa_offset 72
+            mov r0, sp
+            bl {unhandled_exception}
+            udf #0
+        .cfi_endproc
+        .size DefaultHandler, . - DefaultHandler
+        ",
+    unhandled_exception = sym unhandled_exception
+);

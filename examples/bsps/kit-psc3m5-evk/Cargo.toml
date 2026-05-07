@@ -1,0 +1,7 @@
+[package]
+name = "kit-psc3m5-evk"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+psoc = { path = "../../..", features = ["device-psc3m5fds2afq1", "core-cm33_s", "embassy-time"] }

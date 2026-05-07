@@ -1,0 +1,139 @@
+# (c) (2016-2024), Cypress Semiconductor Corporation (an Infineon company)
+# 
+#     or an affiliate of Cypress Semiconductor Corporation.
+# 
+# 
+# 
+#     SPDX-License-Identifier: Apache-2.0
+# 
+# 
+# 
+#     Licensed under the Apache License, Version 2.0 (the "License");
+# 
+#     you may not use this file except in compliance with the License.
+# 
+#     You may obtain a copy of the License at
+# 
+# 
+# 
+#       http://www.apache.org/licenses/LICENSE-2.0
+# 
+# 
+# 
+#     Unless required by applicable law or agreed to in writing, software
+# 
+#     distributed under the License is distributed on an "AS IS" BASIS,
+# 
+#     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# 
+#     See the License for the specific language governing permissions and
+# 
+#     limitations under the License.
+# Generated from SVD 1.0, with svd2pac 0.7.0 on Thu, 7 May 2026 00:43:14 +0000
+
+[package]
+name = "psoc-pac-pse8x4"
+version = "0.1.0"
+authors = ["Infineon developers"]
+edition = "2021"
+rust-version = "1.70"
+description = "Peripheral Access Crate for Infineon PSOC™ Edge E8x4 microcontrollers"
+keywords = ["no_std", "infineon"]
+categories = ["embedded","hardware-support","no-std","no-std::no-alloc"]
+license-file = "LICENSE.txt"
+readme = "README.md"
+
+[lib]
+test = false
+bench = false
+
+
+[dependencies]
+cortex-m-rt= { version = "0.7", optional = true }
+cortex-m = "0.7.6"
+
+
+
+[features]
+peri0 = []
+peri1 = [ "peri0" ]
+ppc0 = []
+ppc1 = [ "ppc0" ]
+peri_pclk0 = []
+peri_pclk1 = [ "peri_pclk0" ]
+rramc0 = []
+ramc_ppu0 = []
+ramc_ppu1 = [ "ramc_ppu0" ]
+icache0 = []
+cpuss_ppu = []
+ramc0 = []
+ramc1 = [ "ramc0" ]
+mxcm33 = []
+dw0 = []
+dw1 = [ "dw0" ]
+cpuss = []
+ms_ctl_2_1 = []
+cpuss_sl_ctl = []
+ipc0 = []
+ipc1 = [ "ipc0" ]
+fault = []
+srss = []
+pwrmode = []
+rtc = []
+debug600 = []
+m0seccpuss_status = []
+crypto = []
+hsiom = []
+gpio = []
+smartio = []
+canfd0 = []
+tcpwm0 = []
+lpcomp = []
+scb0 = []
+scb2 = [ "scb0" ]
+scb3 = [ "scb0" ]
+scb4 = [ "scb0" ]
+scb5 = [ "scb0" ]
+scb6 = [ "scb0" ]
+scb7 = [ "scb0" ]
+scb8 = [ "scb0" ]
+scb9 = [ "scb0" ]
+scb10 = [ "scb0" ]
+scb11 = [ "scb0" ]
+scb1 = [ "scb0" ]
+i3c = []
+eth0 = []
+mxnnlite_2_0 = []
+ctbl0 = []
+ctbl1 = [ "ctbl0" ]
+ptc = []
+dac0 = []
+dac1 = [ "dac0" ]
+sar = []
+actrlr = []
+infra = []
+lppass_mmio = []
+ppu_appcpuss = []
+ppu_cm55_0 = []
+pd = []
+mxcm55 = []
+saxi_dmac = []
+appcpuss = []
+ms_ctl = []
+appcpuss_sl_ctl = []
+pdm0 = []
+tdm0 = []
+smif0 = []
+smif1 = [ "smif0" ]
+u550 = []
+socmem = []
+gfxss = []
+sdhc0 = []
+sdhc1 = [ "sdhc0" ]
+usbhs = []
+
+all = ["peri0" ,"peri1" ,"ppc0" ,"ppc1" ,"peri_pclk0" ,"peri_pclk1" ,"rramc0" ,"ramc_ppu0" ,"ramc_ppu1" ,"icache0" ,"cpuss_ppu" ,"ramc0" ,"ramc1" ,"mxcm33" ,"dw0" ,"dw1" ,"cpuss" ,"ms_ctl_2_1" ,"cpuss_sl_ctl" ,"ipc0" ,"ipc1" ,"fault" ,"srss" ,"pwrmode" ,"rtc" ,"debug600" ,"m0seccpuss_status" ,"crypto" ,"hsiom" ,"gpio" ,"smartio" ,"canfd0" ,"tcpwm0" ,"lpcomp" ,"scb0" ,"scb2" ,"scb3" ,"scb4" ,"scb5" ,"scb6" ,"scb7" ,"scb8" ,"scb9" ,"scb10" ,"scb11" ,"scb1" ,"i3c" ,"eth0" ,"mxnnlite_2_0" ,"ctbl0" ,"ctbl1" ,"ptc" ,"dac0" ,"dac1" ,"sar" ,"actrlr" ,"infra" ,"lppass_mmio" ,"ppu_appcpuss" ,"ppu_cm55_0" ,"pd" ,"mxcm55" ,"saxi_dmac" ,"appcpuss" ,"ms_ctl" ,"appcpuss_sl_ctl" ,"pdm0" ,"tdm0" ,"smif0" ,"smif1" ,"u550" ,"socmem" ,"gfxss" ,"sdhc0" ,"sdhc1" ,"usbhs"]
+rt = ["cortex-m-rt/device"]
+
+[package.metadata.docs.rs]
+features = ["all","rt"]
