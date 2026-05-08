@@ -40,11 +40,11 @@ pub struct DieDefinition {
 }
 
 impl DieDefinition {
-    pub fn pin_connections(&self) -> &HashMap<PeripheralSignal, Vec<PeripheralConnection>> {
+    pub fn pin_connections(&self) -> &BTreeMap<PeripheralSignal, Vec<PeripheralConnection>> {
         &self.json_data().pin_connections
     }
 
-    pub fn parts(&self) -> &HashMap<String, part::Part> {
+    pub fn parts(&self) -> &BTreeMap<String, part::Part> {
         &self.json_data().parts
     }
 
@@ -71,15 +71,24 @@ impl DieDefinition {
     }
 }
 
-#[derive(Deserialize)]
-struct DieData {
-    parts: HashMap<String, part::Part>,
-
-    #[serde(deserialize_with = "deserialize_pin_connections")]
-    pin_connections: HashMap<PeripheralSignal, Vec<PeripheralConnection>>,
+pub fn target_for_core(core: &str) -> &'static str {
+    match core {
+        "cm0" => "thumbv6m-none-eabi",
+        "cm4" => "thumbv7em-none-eabihf",
+        "cm33_s" | "cm33_ns" => "thumbv8m.main-none-eabihf",
+        _ => panic!("invalid core name: {core}"),
+    }
 }
 
-#[derive(Deserialize, Clone, PartialEq, Eq, Hash)]
+#[derive(Deserialize)]
+struct DieData {
+    parts: BTreeMap<String, part::Part>,
+
+    #[serde(deserialize_with = "deserialize_pin_connections")]
+    pin_connections: BTreeMap<PeripheralSignal, Vec<PeripheralConnection>>,
+}
+
+#[derive(Deserialize, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PeripheralSignal {
     pub peripheral: String,
     pub signal: String,
@@ -103,12 +112,12 @@ struct PinConnection {
 
 fn deserialize_pin_connections<'de, D>(
     deserializer: D,
-) -> Result<HashMap<PeripheralSignal, Vec<PeripheralConnection>>, D::Error>
+) -> Result<BTreeMap<PeripheralSignal, Vec<PeripheralConnection>>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let connections = Vec::<PinConnection>::deserialize(deserializer)?;
-    let mut result: HashMap<PeripheralSignal, Vec<PeripheralConnection>> = HashMap::new();
+    let mut result: BTreeMap<PeripheralSignal, Vec<PeripheralConnection>> = BTreeMap::new();
     for connection in connections {
         result
             .entry(connection.signal)

@@ -130,12 +130,7 @@ fn main() {
         assert!(!is_secure && !is_nonsecure);
     }
 
-    let expected_target = match configured_core {
-        "cm0" => "thumbv6m-none-eabi",
-        "cm4" => "thumbv7em-none-eabihf",
-        "cm33_s" | "cm33_ns" => "thumbv8m.main-none-eabihf",
-        _ => unreachable!(),
-    };
+    let expected_target = psoc_devices::target_for_core(configured_core);
     let actual_target = std::env::var("TARGET").unwrap();
     if expected_target != actual_target {
         error!(
