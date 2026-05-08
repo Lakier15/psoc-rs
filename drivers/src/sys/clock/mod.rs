@@ -136,7 +136,7 @@ impl SysClock {
         }
 
         // Set worst-case wait states.
-        #[cfg(platform = "mxs40")]
+        #[cfg(mxs40srss)]
         self.set_wait_states(u32::MAX, false);
 
         // Enable any clock sources that need to be enabled.
@@ -186,7 +186,7 @@ impl SysClock {
         for_each!("clock_hf", set_hf_root);
 
         // Set actual wait states.
-        #[cfg(platform = "mxs40")]
+        #[cfg(mxs40srss)]
         self.set_wait_states(current_cpu_frequency(), config.is_ulp);
 
         // Enable any multipliers that need to be enabled.
@@ -214,7 +214,7 @@ impl SysClock {
     }
 
     /// Configures wait states for the given CPU frequency and power mode.
-    #[cfg(platform = "mxs40")]
+    #[cfg(mxs40srss)]
     pub fn set_wait_states(&mut self, cpu_freq: u32, is_ulp: bool) {
         let ram_wait_states = match cpu_freq {
             0..=25_000_000 => 0,
@@ -404,7 +404,7 @@ pub struct ClockConfig {
 
     /// Whether the system is in ultra-low-power mode (0.9V core voltage).
     /// Needed to configure wait states.
-    #[cfg(platform = "mxs40")]
+    #[cfg(mxs40srss)]
     pub is_ulp: bool,
 }
 

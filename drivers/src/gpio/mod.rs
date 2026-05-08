@@ -132,13 +132,13 @@ pub mod mode {
         use super::*;
 
         cfg_select! {
-            platform = "mxs40" => {
+            mxs40ioss => {
                 hsiom!(SwclkTck, cpuss.swj_swclk_tclk, PullDown::<true>, "SWD/JTAG clock pin");
                 hsiom!(SwdioTms, cpuss.swj_swdio_tms, PullUp::<true>, "SWD/JTAG SWDIO/Tms pin");
                 hsiom!(Tdi, cpuss.swj_swdoe_tdi, PullUp::<true>, "JTAG Tdi pin");
                 hsiom!(SwoTdo, cpuss.swj_swo_tdo, Strong::<false>, "SWD/JTAG SWO/Tdo pin");
             },
-            platform = "mxs40sv2" => {
+            mxs40sioss => {
                 hsiom!(SwclkTck, debug600.clk_swj_swclk_tclk, PullDown::<true>, "SWD/JTAG clock pin");
                 hsiom!(SwdioTms, debug600.swj_swdio_tms, PullUp::<true>, "SWD/JTAG SWDIO/Tms pin");
                 hsiom!(Tdi, debug600.swj_swdoe_tdi, PullUp::<true>, "JTAG Tdi pin");

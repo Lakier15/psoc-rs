@@ -1,8 +1,6 @@
 use crate::{DieDefinition, Feature, FeatureValue, die, features};
 
 pub const VALID_FEATURES: &[(Feature, &[FeatureValue])] = features! {
-    platform["mxs40", "mxs40sv2"];
-
     mxs40ioss("v0", "v2", "v3", "v5");
     mxs40sioss("v0", "v1.0", "v1.3");
     mxs22ioss;
@@ -32,7 +30,6 @@ pub const VALID_FEATURES: &[(Feature, &[FeatureValue])] = features! {
 };
 
 const PSOC_6: DieDefinition = die! { psoc_6 (cm0, cm4) {
-    platform["mxs40"];
     mxs40ioss("v0");
     mxs40srss("v1.0");
 
@@ -46,7 +43,6 @@ const PSOC_6: DieDefinition = die! { psoc_6 (cm0, cm4) {
 
 pub static DICE: &[DieDefinition] = &[
     die! { psc3 (cm33_s, cm33_ns) {
-        platform["mxs40sv2"];
         trustzone;
         mxs40sioss("v1.0");
 
