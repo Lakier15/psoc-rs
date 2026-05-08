@@ -47,7 +47,7 @@ impl<const N: u8> MultiWdt<N> {
     /// correctly, and not accessed concurrently.
     pub const unsafe fn steal() -> Self {
         cfg_select! {
-            die = "psc3" => {
+            not(mcwdt1) => {
                 const { assert!(N == 0, "this device only has a single MCWDT") };
             }
             _ => {}
@@ -65,7 +65,7 @@ impl<const N: u8, Sec: Security> MultiWdt<N, Sec> {
     #[inline(always)]
     fn regs(&self) -> McwdtStruct {
         cfg_select! {
-            die = "psc3" => {
+            not(mcwdt1) => {
                 let _ = N;
                 die::SRSS.mcwdt_struct().with_security(self.0)
             }
