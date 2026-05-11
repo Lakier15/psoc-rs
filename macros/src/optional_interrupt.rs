@@ -2,6 +2,7 @@
 // https://github.com/rust-embedded/cortex-m/blob/master/cortex-m-rt/macros/src/lib.rs
 //
 // Copyright (c) 2016 Jorge Aparicio
+// Copyright (c) 2016-2026 The Embedded Devices Working Group Developers
 //
 // Permission is hereby granted, free of charge, to any
 // person obtaining a copy of this software and associated
