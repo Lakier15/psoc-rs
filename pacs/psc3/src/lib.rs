@@ -31,9 +31,10 @@
 
     limitations under the License.
 */
-// Generated from SVD 1.0, with svd2pac 0.7.0 on Thu, 7 May 2026 00:43:14 +0000
+// Generated from SVD 1.0, with svd2pac 0.7.0 on Tue, 12 May 2026 17:21:48 +0000
 #![no_std]
 #![allow(non_camel_case_types)]
+#![allow(non_snake_case)]
 #![doc = "PSC3"]
 pub mod common;
 pub use common::*;
