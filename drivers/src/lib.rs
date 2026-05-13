@@ -9,6 +9,7 @@
 
 pub mod die;
 pub mod gpio;
+pub mod interrupt;
 pub mod security;
 pub mod sys;
 

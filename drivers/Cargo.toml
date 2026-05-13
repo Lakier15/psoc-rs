@@ -20,6 +20,7 @@ psoc-pac-psoc6_02   = { path = "../pacs/psoc6_02", features = ["all", "rt"], opt
 psoc-pac-psoc6_03   = { path = "../pacs/psoc6_03", features = ["all", "rt"], optional = true }
 psoc-pac-psoc6_04   = { path = "../pacs/psoc6_04", features = ["all", "rt"], optional = true }
 defmt = { version = "1.0.1", optional = true }
+cortex-m = "0.7.7"
 
 [build-dependencies]
 psoc-devices = { path = "../devices" }

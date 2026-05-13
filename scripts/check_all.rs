@@ -52,7 +52,7 @@ fn main() {
 
     for (part, core) in to_check {
         let features = format!(
-            "device-{},core-{}",
+            "device-{},core-{},embassy-time,defmt",
             part.to_lowercase(),
             core.to_lowercase()
         );

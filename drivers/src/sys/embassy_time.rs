@@ -2,16 +2,18 @@
 //! Provides a 63-bit timestamp which monotonically increases at 32,768 Hz,
 //! and the ability to set alarms.
 
-use crate::sys::watchdog::mcwdt::{AnyUnlockedMultiWdt, CascadeMode, MatchAction};
 use core::{cell::UnsafeCell, fmt::Debug};
 use portable_atomic::{AtomicU32, Ordering};
 
-use crate::die::{Interrupt, NVIC};
 use critical_section::CriticalSection;
 use embassy_time_driver::{Driver, time_driver_impl};
 use embassy_time_queue_utils::Queue;
 
-use crate::sys::watchdog::mcwdt::{Config, Control, InterruptSet, MultiWdt, SubCounter};
+use crate::interrupt;
+use crate::sys::watchdog::mcwdt::{
+    AnyUnlockedMultiWdt, CascadeMode, Config, Control, InterruptSet, MatchAction, MultiWdt,
+    SubCounter,
+};
 
 /// Initializes the embassy-time timer.
 pub fn init<const N: u8>(wdt: MultiWdt<N>)
@@ -297,8 +299,7 @@ macro_rules! impl_interrupt {
         paste::paste! {
             impl McwdtInterrupt for MultiWdt<$n> {
                 fn enable() {
-
-                    unsafe { NVIC::unmask(Interrupt::[<SRSS_INTERRUPT_MCWDT_ $n>]) }
+                    interrupt::unmask(interrupt::Interrupt::[<SRSS_INTERRUPT_MCWDT_ $n>]);
                     psoc_macros::require_interrupt!([<SRSS_INTERRUPT_MCWDT_ $n>]);
                 }
             }

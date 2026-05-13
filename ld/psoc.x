@@ -127,6 +127,10 @@ SECTIONS
     KEEP(*(.vector_table.exceptions)); /* this is the `__EXCEPTIONS` symbol */
     __eexceptions = .; /* end of exceptions */
 
+    /* For devices that use multiplexed interrupts, the "real" vectors point to
+     * a trampoline that looks up the correct handler in on a softawe vector table. */
+    KEEP(*(.vector_table.multiplexed_interrupts));
+
     /* Device specific interrupts */
     KEEP(*(.vector_table.interrupts)); /* this is the `__INTERRUPTS` symbol */
   } > FLASH

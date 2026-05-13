@@ -66,14 +66,41 @@ core::arch::global_asm!(
             .cfi_offset r3, -20
             .cfi_offset r2, -24
             .cfi_offset r1, -28
-            .cfi_offset r0, -32
+            .cfi_offset r0, -32",
 
+        #[cfg(feature = "core-cm0")]
+        "
+            mov  r0, lr
+            movs r1, #0x4
+            tst  r0, r1
+            mrs  r0, MSP
+            beq  skip_psp
+            mrs  r0, PSP
+          skip_psp:
+
+            mrs  r3, IPSR
+            mov  r2, r11
+            mov  r1, r10
+            push {{r1, r2, r3}}
+
+            mov  r3, r9
+            mov  r2, r8
+            push {{r2, r3}}
+
+            push {{r0, r4, r5, r6, r7}}
+        ",
+
+        #[cfg(not(feature = "core-cm0"))]
+        "
             tst lr, 0x4
             ite eq
             mrseq r0, MSP
             mrsne r0, PSP
             mrs r12, IPSR
             stmfd sp!, {{r0, r4, r5, r6, r7, r8, r9, r10, r11, r12}}
+        ",
+
+        "
             .cfi_def_cfa_offset 72
             mov r0, sp
             bl {unhandled_exception}
