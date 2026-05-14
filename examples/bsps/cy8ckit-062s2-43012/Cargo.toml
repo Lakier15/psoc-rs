@@ -2,6 +2,7 @@
 name = "cy8ckit-062s2-43012"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 
 [dependencies]
 psoc = { path = "../../..", features = ["device-cy8c624abzi-s2d44", "core-cm4", "boot-image", "embassy-time"] }

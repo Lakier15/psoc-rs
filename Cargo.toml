@@ -6,6 +6,7 @@ exclude = ["examples", "macros", "devices"]
 [package]
 name = "psoc"
 edition = "2024"
+license = "Apache-2.0"
 
 [dependencies]
 cortex-m = { version = "0.7", features = ["critical-section-single-core", "inline-asm"] }

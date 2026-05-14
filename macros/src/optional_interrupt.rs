@@ -1,8 +1,11 @@
-// Portions of this file are adapted from cortex-m-rt, under the following license.
+// Portions of this file are adapted from cortex-m-rt:
 // https://github.com/rust-embedded/cortex-m/blob/master/cortex-m-rt/macros/src/lib.rs
+//
+// SPDX-License-Identifier: MIT
 //
 // Copyright (c) 2016 Jorge Aparicio
 // Copyright (c) 2016-2026 The Embedded Devices Working Group Developers
+// Copyright (c) 2026 Infineon Technologies AG, or an affiliate of Infineon Technologies AG
 //
 // Permission is hereby granted, free of charge, to any
 // person obtaining a copy of this software and associated
