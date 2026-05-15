@@ -99,7 +99,7 @@ Helpful resources:
 - Hardware documentation:
     - [PSOC 6 technical reference manuals](https://documentation.infineon.com/psoc6/docs/zrs1651212645947)
     - [PSOC Control C3 reference manuals](https://documentation.infineon.com/psoccontrolc3/docs/qxr1731247603412)
-- ModusToolbox Peripheral Driver Library (in C, not used directly by this project but useful to cross-reference
+- ModusToolbox Peripheral Driver Library (in C, not used directly by this project but useful to cross-reference)
     - [API reference](https://infineon.github.io/mtb-pdl-cat1/pdl_api_reference_manual/html/modules.html)
     - [Source code](https://github.com/Infineon/mtb-pdl-cat1)
 
