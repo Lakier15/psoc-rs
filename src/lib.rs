@@ -126,9 +126,6 @@
 
 pub use psoc_drivers::*;
 
-#[cfg(feature = "fault-handler")]
-mod fault;
-
 #[cfg(boot_image)]
 mod boot {
     const IMAGE_CONTENTS: &[u8] = include_bytes!(env!("BOOT_IMAGE"));

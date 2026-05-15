@@ -28,6 +28,7 @@ use defmt_rtt as _;
 use embassy_executor::Spawner;
 use embassy_time::Delay;
 use embedded_hal_async::delay::DelayNs;
+use futures::{FutureExt, select_biased};
 // global logger
 use panic_probe as _; // global panic handler
 
@@ -38,8 +39,19 @@ async fn main(_spawner: Spawner) -> ! {
     println!("Hello, world!");
     let board = bsp::init();
     let mut led = board.gpio.led1;
+    let mut button = board.gpio.button1;
+
+    let delays = [100, 200, 500, 1000];
+    let mut current_delay = 2;
     loop {
         led.toggle();
-        Delay.delay_ms(500).await;
+
+        let mut delay = Delay;
+        select_biased! {
+            _ = delay.delay_ms(delays[current_delay]).fuse() => {},
+            _ = button.wait_for_falling_edge().fuse() => {
+                current_delay = (current_delay + 1) % delays.len();
+            }
+        }
     }
 }

@@ -454,7 +454,7 @@ impl<P: PortAccess> PinAccess<'_, P, Modify> {
         self.set_slew_rate(config.slew_rate);
         self.set_drive_strength(config.drive_strength);
         self.set_interrupt_edge(config.interrupt_edge);
-        self.set_interrupt_mask(config.interrupt_mask);
+        self.set_interrupt_mask(config.interrupt_enabled);
         self.set_out(config.initial_output);
     }
 }

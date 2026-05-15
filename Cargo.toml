@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["drivers", "pacs/*"]
+members = ["drivers", "pacs/*", "utils"]
 exclude = ["examples", "macros", "devices"]
 
 [package]
@@ -28,7 +28,7 @@ opt-level = "s"
 default = ["defmt", "fault-handler"]
 
 boot-image = []
-fault-handler = ["defmt"]
+fault-handler = ["psoc-drivers/fault-handler"]
 
 defmt = ["dep:defmt", "psoc-drivers/defmt"]
 embassy-time = ["psoc-drivers/embassy-time"]

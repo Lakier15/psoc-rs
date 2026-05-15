@@ -34,29 +34,21 @@
 use proc_macro::TokenStream;
 use proc_macro2::Span;
 use quote::quote;
-use std::borrow::Cow;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashSet;
 use std::iter;
-use syn::ext::IdentExt;
 use syn::{
-    AttrStyle, Attribute, FnArg, Ident, Item, ItemFn, ItemStatic, Lit, LitStr, Path, ReturnType,
-    Stmt, Type,
-    parse::{self, Parse},
-    spanned::Spanned,
+    AttrStyle, Attribute, FnArg, Ident, Item, ItemFn, ItemStatic, Path, ReturnType, Stmt, Type,
+    parse, spanned::Spanned,
 };
 
 pub fn optional_interrupt(args: TokenStream, input: TokenStream) -> TokenStream {
     let mut f: ItemFn = syn::parse(input).expect("`#[interrupt]` must be applied to a function");
 
-    let interrupt_name = if args.is_empty() {
-        f.sig.ident.to_string()
+    let interrupt_ident = if args.is_empty() {
+        f.sig.ident.clone()
     } else {
-        syn::parse::<InterruptFormatString>(args)
-            .unwrap()
-            .format()
-            .unwrap()
+        syn::parse::<Ident>(args).unwrap()
     };
-    let interrupt_ident = Ident::new(&interrupt_name, f.sig.ident.span());
 
     // XXX should we blacklist other attributes?
 
@@ -136,8 +128,8 @@ pub fn optional_interrupt(args: TokenStream, input: TokenStream) -> TokenStream 
 
     let vis = &f.vis;
 
-    let export = format!(".globl {interrupt_name}");
-    let label = format!("{interrupt_name}:");
+    let export = format!(".globl {interrupt_ident}");
+    let label = format!("{interrupt_ident}:");
     quote!(
         #[allow(clippy::extra_unused_type_parameters)]
         #[inline(never)]
@@ -223,123 +215,6 @@ fn extract_static_muts(
     stmts.extend(istmts);
 
     Ok((statics, stmts))
-}
-
-struct InterruptFormatString {
-    format: LitStr,
-    positional_args: Vec<String>,
-    named_args: HashMap<String, String>,
-}
-
-impl Parse for InterruptFormatString {
-    fn parse(input: parse::ParseStream) -> syn::Result<Self> {
-        let mut positional_args = Vec::new();
-        let mut named_args = HashMap::new();
-        let format = input.parse::<syn::LitStr>()?;
-
-        // Read a list of format args.
-        while !input.is_empty() {
-            input.parse::<syn::Token!(,)>()?;
-
-            if input.is_empty() {
-                break;
-            }
-
-            if input.peek(syn::Ident::peek_any) {
-                let name = input.parse::<Ident>()?;
-                input.parse::<syn::Token!(=)>()?;
-                let value = Self::parse_value(input)?;
-                if named_args.insert(name.to_string(), value).is_some() {
-                    return Err(syn::Error::new_spanned(
-                        name.clone(),
-                        format!("Duplicate format argument '{name}'"),
-                    ));
-                }
-            } else {
-                positional_args.push(Self::parse_value(input)?);
-            }
-        }
-
-        Ok(InterruptFormatString {
-            format,
-            positional_args,
-            named_args,
-        })
-    }
-}
-
-impl InterruptFormatString {
-    fn parse_value(input: parse::ParseStream) -> syn::Result<String> {
-        match input.parse::<syn::Lit>()? {
-            Lit::Str(lit_str) => Ok(lit_str.value()),
-            Lit::Int(lit_int) => Ok(lit_int.base10_parse::<u64>()?.to_string()),
-            value => Err(syn::Error::new(
-                value.span(),
-                "Format argument must be an integer or string literal".to_string(),
-            )),
-        }
-    }
-
-    fn format(self) -> syn::Result<String> {
-        let InterruptFormatString {
-            format,
-            positional_args,
-            named_args,
-        } = self;
-
-        let mut positional_args = VecDeque::from(positional_args);
-        let mut unused_named_args: HashSet<String> = named_args.keys().cloned().collect();
-        let span = format.span();
-        let format = format.value();
-        let mut format = &format[..];
-        let mut result = String::new();
-        while !format.is_empty() {
-            let (c, mut rest) = format.split_at(1);
-
-            match c {
-                "{" => {
-                    if let Some(r) = rest.strip_prefix('{') {
-                        result.push('{');
-                        rest = r;
-                    } else {
-                        let Some((ident, r)) = rest.split_once('}') else {
-                            return Err(syn::Error::new(span, "Unclosed { in format string"));
-                        };
-                        rest = r;
-                        let value = if ident.is_empty() {
-                            Cow::Owned(positional_args.pop_front().ok_or_else(|| {
-                                syn::Error::new(span, "No such positional argument".to_string())
-                            })?)
-                        } else {
-                            let Some(named_arg) = named_args.get(ident) else {
-                                return Err(syn::Error::new(
-                                    span,
-                                    format!("No such named argument '{ident}'"),
-                                ));
-                            };
-                            unused_named_args.remove(ident);
-                            Cow::Borrowed(named_arg)
-                        };
-                        result.push_str(&value);
-                    }
-                }
-                "}" => {
-                    if let Some(r) = rest.strip_prefix('}') {
-                        result.push('}');
-                        rest = r;
-                    } else {
-                        return Err(syn::Error::new(span, "Unmatched } in format string"));
-                    }
-                }
-                c => {
-                    result.push_str(c);
-                }
-            }
-            format = rest;
-        }
-
-        Ok(result)
-    }
 }
 
 fn extract_cfgs(attrs: Vec<Attribute>) -> (Vec<Attribute>, Vec<Attribute>) {

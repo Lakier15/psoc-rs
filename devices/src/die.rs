@@ -17,6 +17,8 @@ pub const VALID_FEATURES: &[(Feature, &[FeatureValue])] = features! {
     mxs40ioss("v0", "v2", "v3", "v5");
     mxs40sioss("v0", "v1.0", "v1.3");
     mxs22ioss;
+    gpio0; gpio1; gpio2; gpio3; gpio4; gpio5; gpio6; gpio7;
+    gpio8; gpio9; gpio10; gpio11; gpio12; gpio13; gpio14; gpio15;
 
     mxs40srss("v1.0", "v1.3", "v2.0", "v3.2", "v3.3");
     mxs40ssrss("v1.0", "v1.2", "v1.3");
@@ -58,6 +60,8 @@ pub static DICE: &[DieDefinition] = &[
     die! { psc3 (cm33_s, cm33_ns) {
         trustzone;
         mxs40sioss("v1.0");
+        gpio0; gpio1; gpio2; gpio3; gpio4; gpio5; gpio6; gpio7;
+        gpio8; gpio9;
 
         mxs40ssrss("v1.2");
         clock_path_0; clock_path_1; clock_path_2; clock_path_3;
@@ -69,10 +73,22 @@ pub static DICE: &[DieDefinition] = &[
         clock_path_dpll_lp1["2"];
         mcwdt0;
     }},
-    die! { psoc6_01 : PSOC_6 {} },
+    die! { psoc6_01 : PSOC_6 {
+        gpio0; gpio1; gpio2; gpio3; gpio4; gpio5; gpio6; gpio7;
+        gpio8; gpio9; gpio10; gpio11; gpio12; gpio13; gpio14;
+    } },
     die! { psoc6_02 : PSOC_6 {
+        gpio0; gpio1; gpio2; gpio3; gpio4; gpio5; gpio6; gpio7;
+        gpio8; gpio9; gpio10; gpio11; gpio12; gpio13; gpio14;
+
         ramc1; ramc2;
     } },
-    die! { psoc6_03 : PSOC_6 {} },
-    die! { psoc6_04 : PSOC_6 {} },
+    die! { psoc6_03 : PSOC_6 {
+        gpio0; gpio2; gpio3; gpio5; gpio6; gpio7;
+        gpio8; gpio9; gpio10; gpio11; gpio12; gpio14;
+    } },
+    die! { psoc6_04 : PSOC_6 {
+        gpio0; gpio2; gpio3; gpio5; gpio6; gpio7;
+        gpio8; gpio9; gpio10; gpio11; gpio12; gpio14;
+    } },
 ];

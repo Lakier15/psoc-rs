@@ -5,6 +5,8 @@ edition = "2024"
 license = "Apache-2.0"
 
 [dependencies]
+cortex-m = "0.7.7"
+cortex-m-rt = { version = "0.7" }
 critical-section = "1.2.0"
 embedded-hal = "1.0.0"
 portable-atomic = { version = "1.13.1", default-features = false, features = ["critical-section", "require-cas"] }
@@ -14,6 +16,7 @@ embassy-time-driver = { version = "0.2.2", optional = true, features = ["tick-hz
 embassy-time-queue-utils = { version = "0.3.2", optional = true }
 
 psoc-macros = { path = "../macros" }
+psoc-utils = { path = "../utils" }
 
 psoc-pac-psc3       = { path = "../pacs/psc3", features = ["all", "rt"], optional = true }
 psoc-pac-psoc6_01   = { path = "../pacs/psoc6_01", features = ["all", "rt"], optional = true }
@@ -21,13 +24,16 @@ psoc-pac-psoc6_02   = { path = "../pacs/psoc6_02", features = ["all", "rt"], opt
 psoc-pac-psoc6_03   = { path = "../pacs/psoc6_03", features = ["all", "rt"], optional = true }
 psoc-pac-psoc6_04   = { path = "../pacs/psoc6_04", features = ["all", "rt"], optional = true }
 defmt = { version = "1.0.1", optional = true }
-cortex-m = "0.7.7"
+embedded-hal-async = "1.0.0"
 
 [build-dependencies]
 psoc-devices = { path = "../devices" }
 
 
 [features]
+fault-handler = ["defmt"]
+
+defmt = ["dep:defmt"]
 embassy-time = ["embassy-time-driver", "embassy-time-queue-utils"]
 
 die-psc3       = ["psoc-pac-psc3"]
@@ -40,4 +46,3 @@ core-cm0 = []
 core-cm4 = []
 core-cm33_s = []
 core-cm33_ns = []
-defmt = ["dep:defmt"]

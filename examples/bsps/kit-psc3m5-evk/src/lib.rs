@@ -25,8 +25,8 @@ pub struct Board {
 
 pub type Led1 = Pin<8, 5, gpio::mode::Strong>;
 pub type Led2 = Pin<8, 4, gpio::mode::Strong>;
-pub type Button1 = Pin<5, 0, gpio::mode::HighZ>;
-pub type Button2 = Pin<2, 0, gpio::mode::HighZ>;
+pub type Button1 = Pin<5, 0, gpio::mode::PullUp>;
+pub type Button2 = Pin<2, 0, gpio::mode::PullUp>;
 pub struct Gpio {
     pub led1: Led1,
     pub led2: Led2,
@@ -45,12 +45,24 @@ pub fn init() -> Board {
     let port2 = device
         .gpio
         .2
-        .p0(gpio::mode::HighZ::<true>, Default::default())
+        .p0(
+            gpio::mode::PullUp::<true>,
+            PinConfig {
+                initial_output: PinState::High,
+                ..Default::default()
+            },
+        )
         .initialize();
     let port5 = device
         .gpio
         .5
-        .p0(gpio::mode::HighZ::<true>, Default::default())
+        .p0(
+            gpio::mode::PullUp::<true>,
+            PinConfig {
+                initial_output: PinState::High,
+                ..Default::default()
+            },
+        )
         .initialize();
     let port8 = device
         .gpio

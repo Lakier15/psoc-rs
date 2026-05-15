@@ -346,17 +346,20 @@ name = "psoc-drivers"
 version = "0.1.0"
 dependencies = [
  "cortex-m",
+ "cortex-m-rt",
  "critical-section",
  "defmt",
  "embassy-time-driver",
  "embassy-time-queue-utils",
  "embedded-hal 1.0.0",
+ "embedded-hal-async",
  "paste",
  "portable-atomic",
  "psoc-devices",
  "psoc-macros",
  "psoc-pac-psc3",
  "psoc-pac-psoc6_02",
+ "psoc-utils",
 ]
 
 [[package]]
@@ -383,6 +386,13 @@ version = "0.1.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
+]
+
+[[package]]
+name = "psoc-utils"
+version = "0.1.0"
+dependencies = [
+ "critical-section",
 ]
 
 [[package]]

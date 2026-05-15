@@ -1,0 +1,14 @@
+[package]
+name = "psoc-utils"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+critical-section = "1.2.0"
+
+[features]
+std = ["critical-section/std"]
+
+[dev-dependencies]
+psoc-utils = { path = ".", features = ["std"]}

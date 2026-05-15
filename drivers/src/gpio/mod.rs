@@ -21,6 +21,11 @@
 // express or implied. See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub mod asynch;
+
+mod access;
+use access::*;
+
 use core::{convert::Infallible, fmt::Debug, marker::PhantomData};
 
 use critical_section::CriticalSection;
@@ -28,12 +33,10 @@ pub use embedded_hal::digital::PinState;
 use psoc_macros::hsiom;
 
 use crate::{
-    NonExhaustive, die,
+    NonExhaustive,
+    die::{self, RegisterValue},
     security::{self, Security, SecurityAttribute, WithSecurity},
 };
-
-mod access;
-use access::*;
 
 /// A strongly-typed GPIO pin. The pin's port number, pin number, and mode are known at compile
 /// time.
@@ -281,7 +284,7 @@ pub struct PinConfig {
     /// to the CPU.
     ///
     /// Defaults to false.
-    pub interrupt_mask: bool,
+    pub interrupt_enabled: bool,
 
     /// The trip point for the input buffer. Defaults to `Cmos`.
     pub threshold: VtripMode,
@@ -391,7 +394,7 @@ impl PinConfig {
         Self {
             initial_output: PinState::Low,
             interrupt_edge: InterruptEdge::Disabled,
-            interrupt_mask: false,
+            interrupt_enabled: false,
             threshold: VtripMode::Cmos,
             slew_rate: SlewRate::Fast,
             drive_strength: DriveStrength::Full,
@@ -413,8 +416,8 @@ impl PinConfig {
     }
     /// Sets the interrupt mask.
     #[must_use]
-    pub const fn interrupt_mask(mut self, interrupt_mask: bool) -> Self {
-        self.interrupt_mask = interrupt_mask;
+    pub const fn interrupt_enabled(mut self, interrupt_enabled: bool) -> Self {
+        self.interrupt_enabled = interrupt_enabled;
         self
     }
     /// Sets the trip point for the digital input buffer.
@@ -601,18 +604,18 @@ impl<const PORT: u8, const PIN: u8, Mode: PinMode, Sec: Security> Pin<PORT, PIN,
     }
 
     /// Returns the value of this pin's interrupt mask.
-    pub fn interrupt_mask(&self) -> bool {
-        unsafe { self.as_erased_ref().interrupt_mask() }
+    pub fn interrupt_enabled(&self) -> bool {
+        unsafe { self.as_erased_ref().interrupt_enabled() }
     }
 
     /// Sets this pin's interrupt mask.
-    pub fn set_interrupt_mask(&mut self, enabled: bool) {
-        self.as_erased().set_interrupt_mask(enabled);
+    pub fn set_interrupt_enabled(&mut self, enabled: bool) {
+        self.as_erased().set_interrupt_enabled(enabled);
     }
 
     /// Sets this pin's interrupt mask.
-    pub fn set_interrupt_mask_cs(&mut self, enabled: bool, cs: CriticalSection) {
-        self.as_erased().set_interrupt_mask_cs(enabled, cs);
+    pub fn set_interrupt_enabled_cs(&mut self, enabled: bool, cs: CriticalSection) {
+        self.as_erased().set_interrupt_enabled_cs(enabled, cs);
     }
 
     /// Returns this pin's interrupt edge.
@@ -646,6 +649,16 @@ impl<const PORT: u8, const PIN: u8, Mode: PinMode, Sec: Security> Pin<PORT, PIN,
     /// Sets this pin's nonsecure attribute.
     pub fn set_nonsecure_mask_cs(&mut self, nonsecure: bool, cs: CriticalSection) {
         self.as_erased().set_nonsecure_mask_cs(nonsecure, cs);
+    }
+
+    /// Returns true if this pin's interrupt is asserted.
+    pub fn interrupt_asserted(&self) -> bool {
+        unsafe { self.as_erased_ref().interrupt_asserted() }
+    }
+
+    /// Clears this pin's interrupt.
+    pub fn clear_interrupt(&mut self) {
+        self.as_erased().clear_interrupt();
     }
 }
 
@@ -1007,17 +1020,17 @@ impl AnyPin<'_> {
     }
 
     /// Returns this pin's interrupt mask.
-    pub fn interrupt_mask(&self) -> bool {
+    pub fn interrupt_enabled(&self) -> bool {
         self.read().interrupt_mask()
     }
 
     /// Sets this pin's interrupt mask.
-    pub fn set_interrupt_mask(&mut self, enabled: bool) {
-        critical_section::with(|cs| self.set_interrupt_mask_cs(enabled, cs));
+    pub fn set_interrupt_enabled(&mut self, enabled: bool) {
+        critical_section::with(|cs| self.set_interrupt_enabled_cs(enabled, cs));
     }
 
     /// Sets this pin's interrupt mask.
-    pub fn set_interrupt_mask_cs(&mut self, enabled: bool, cs: CriticalSection) {
+    pub fn set_interrupt_enabled_cs(&mut self, enabled: bool, cs: CriticalSection) {
         self.modify(cs).set_interrupt_mask(enabled);
     }
 
@@ -1052,6 +1065,20 @@ impl AnyPin<'_> {
     /// Sets this pin's nonsecure attribute.
     pub fn set_nonsecure_mask_cs(&mut self, nonsecure: bool, cs: CriticalSection) {
         self.modify(cs).set_nonsecure_mask(nonsecure);
+    }
+
+    /// Returns true if this pin's interrupt is asserted.
+    pub fn interrupt_asserted(&self) -> bool {
+        unsafe {
+            die::GPIO.prt()[self.port as usize].intr().read().get_raw() & (1 << self.pin) != 0
+        }
+    }
+
+    /// Clears this pin's interrupt.
+    pub fn clear_interrupt(&mut self) {
+        unsafe {
+            self.port_regs().intr().write_raw(1 << self.pin);
+        }
     }
 
     fn read(&self) -> PinAccess<'_, PortRegAccess, Read> {

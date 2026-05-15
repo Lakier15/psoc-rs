@@ -1,3 +1,4 @@
+//! HardFault handler using `defmt`
 // Copyright (c) 2026, Infineon Technologies AG or an affiliate of Infineon Technologies AG.
 // SPDX-License-Identifier: Apache-2.0
 //
@@ -12,7 +13,7 @@
 // limitations under the License.
 
 #[repr(C)]
-pub struct ExceptionFrame<'a> {
+struct ExceptionFrame<'a> {
     sp: &'a cortex_m_rt::ExceptionFrame,
     r4: u32,
     r5: u32,
@@ -81,7 +82,7 @@ core::arch::global_asm!(
             .cfi_offset r1, -28
             .cfi_offset r0, -32",
 
-        #[cfg(feature = "core-cm0")]
+        #[cfg(core = "cm0")]
         "
             mov  r0, lr
             movs r1, #0x4
@@ -103,7 +104,7 @@ core::arch::global_asm!(
             push {{r0, r4, r5, r6, r7}}
         ",
 
-        #[cfg(not(feature = "core-cm0"))]
+        #[cfg(not(core = "cm0"))]
         "
             tst lr, 0x4
             ite eq
