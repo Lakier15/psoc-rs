@@ -76,28 +76,19 @@ pub trait Security: Into<SecurityAttribute> + Copy + core::fmt::Debug {
     // Transforms a memory address into the secure- or non-secure mapping depending on the value
     /// of this security attribute.
     fn map_addr(&self, addr: usize) -> usize {
-        cfg_select! {
-            trustzone => {
-                if self.is_secure() {
-                    addr | SECURE_ADDRESS_MASK
-                } else {
-                    addr & !SECURE_ADDRESS_MASK
-                }
-            },
-             _ => addr,
-        }
+        (*self).into().map_addr(addr)
     }
 }
 
 /// Helper trait for applying a security attribute to a register address.
 pub trait WithSecurity {
     /// Applies a security attribute to the address referenced by `self`.
-    fn with_security(self, security: impl Security) -> Self;
+    fn with_security(self, security: impl Into<SecurityAttribute>) -> Self;
 }
 
 impl<T: die::AsPtr + 'static> WithSecurity for &T {
-    fn with_security(self, security: impl Security) -> Self {
-        unsafe { T::from_ptr(security.map_addr(self.as_ptr() as usize) as *mut u8) }
+    fn with_security(self, security: impl Into<SecurityAttribute>) -> Self {
+        unsafe { T::from_ptr(security.into().map_addr(self.as_ptr() as usize) as *mut u8) }
     }
 }
 
@@ -147,9 +138,30 @@ pub enum SecurityAttribute {
     NS,
 }
 
-impl Security for SecurityAttribute {
-    fn is_secure(&self) -> bool {
-        *self != SecurityAttribute::NS
+impl SecurityAttribute {
+    /// Returns whether this is the secure attribute.
+    pub fn is_secure(&self) -> bool {
+        true
+    }
+
+    /// Returns whether this is the non-secure attribute.
+    pub fn is_nonsecure(&self) -> bool {
+        !self.is_secure()
+    }
+
+    // Transforms a memory address into the secure- or non-secure mapping depending on the value
+    /// of this security attribute.
+    pub fn map_addr(&self, addr: usize) -> usize {
+        cfg_select! {
+            trustzone => {
+                if self.is_secure() {
+                    addr | SECURE_ADDRESS_MASK
+                } else {
+                    addr & !SECURE_ADDRESS_MASK
+                }
+            },
+             _ => addr,
+        }
     }
 }
 
