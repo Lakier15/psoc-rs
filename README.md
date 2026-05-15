@@ -1,5 +1,8 @@
 # psoc-rs
 
+[![crates.io](https://img.shields.io/crates/v/psoc)](https://crates.io/crates/psoc)
+[![docs.rs](https://docs.rs/psoc/badge.svg)](https://docs.rs/psoc)
+
 Rust drivers and hardware abstraction layer for Infineon [PSOC](https://www.infineon.com/products/microcontroller/32-bit-psoc-arm-cortex) microcontrollers.
 
 ## Current status
@@ -101,3 +104,5 @@ Helpful resources:
     - [Source code](https://github.com/Infineon/mtb-pdl-cat1)
 
 Be sure to test your changes using `scripts/check_all.rs` to ensure your code compiles across all supported devices.
+
+If you have any questions, open an issue! You can also contact Jonathan Keller, who can be reached in the Rust Embedded Matrix channel or the Rust Programming Language Community Discord server, or via email at [jonathan.keller@infineon.com](mailto:jonathan.keller@infineon.com).
