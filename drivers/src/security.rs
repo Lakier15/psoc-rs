@@ -24,7 +24,13 @@
 //!
 //! # Interactions with drivers
 //!
-//! TODO
+//! Drivers in this crate carry a generic parameter indicating the security attribute that will be
+//! used to access the peripheral. When building a non-secure application, the only valid value for
+//! this parameter is `NS`. When building a secure application, either `S` or `NS` may be used, with
+//! the parameter defaulting to `S`. Generally, you should leave this parameter at its default
+//! value; the only time you need to override it is when sharing peripherals between a secure- and
+//! non-secure context (in which case the peripheral must be accessed as non-secure from both
+//! contexts).
 //!
 //! [trustzone]: https://developer.arm.com/documentation/100690/0201/Arm-TrustZone-technology
 // Copyright (c) 2026, Infineon Technologies AG or an affiliate of Infineon Technologies AG.
