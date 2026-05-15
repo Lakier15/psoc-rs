@@ -5,8 +5,18 @@ exclude = ["examples", "macros", "devices"]
 
 [package]
 name = "psoc"
+version = "0.1.0"
 edition = "2024"
+description =  "Rust drivers and hardware abstraction layer for Infineon PSOC microcontrollers"
+readme = "README.md"
+repository = "https://github.com/Infineon/psoc-rs"
 license = "Apache-2.0"
+categories = ["embedded"]
+keywords = ["embedded", "embedded-hal", "infineon", "psoc"]
+
+[package.metadata.docks.rs]
+features = ["device-psc3m5fds2afq1", "fault-handler", "defmt", "embassy-time"]
+targets = ["thumbv8m.main-none-eabihf"]
 
 [dependencies]
 cortex-m = { version = "0.7", features = ["critical-section-single-core", "inline-asm"] }
@@ -15,20 +25,20 @@ critical-section = "1.2.0"
 defmt = { version = "1.0.1", optional = true }
 embedded-hal-async = "1.0.0"
 portable-atomic = { version = "1.13.1", default-features = false, features = ["critical-section", "require-cas"] }
-psoc-drivers = { path = "drivers" }
-psoc-macros = { path = "macros" }
+psoc-drivers = { version = "0.1.0", path = "drivers" }
+psoc-macros = { version = "0.1.0", path = "macros" }
 
 [build-dependencies]
-psoc-devices = { path = "devices" }
+psoc-devices = { version = "0.1.0", path = "devices" }
 
 [profile.release]
 opt-level = "s"
 
 [features]
-default = ["defmt", "fault-handler"]
+default = ["defmt"]
 
 boot-image = []
-fault-handler = ["psoc-drivers/fault-handler"]
+fault-handler = ["psoc-drivers/fault-handler", "defmt"]
 
 defmt = ["dep:defmt", "psoc-drivers/defmt"]
 embassy-time = ["psoc-drivers/embassy-time"]

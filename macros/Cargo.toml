@@ -3,12 +3,15 @@ name = "psoc-macros"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/Infineon/psoc-rs"
+description = "Procedural macros used within psoc-rs"
 
 [lib]
 proc-macro = true
 
 [dependencies]
+psoc-devices = { version = "0.1.0", path = "../devices" }
+
 proc-macro2 = "1.0.106"
 quote = "1.0.45"
 syn = { version = "2.0.117", features = ["full", "extra-traits"] }
-psoc-devices = { path = "../devices" }

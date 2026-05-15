@@ -3,6 +3,8 @@ name = "psoc-utils"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/Infineon/psoc-rs"
+description = "Utility types and data structures for psoc-rs"
 
 [dependencies]
 critical-section = "1.2.0"

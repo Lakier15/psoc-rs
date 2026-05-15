@@ -1,8 +1,114 @@
-//! Rust drivers for Infineon PSOC microcontrollers.
+//! Rust drivers and hardware abstraction layer for Infineon PSOC microcontrollers.
 //!
 //! The following families are currently supported:
 //!
+//! - PSOC 6
 //! - PSOC Control C3
+//!
+//! The following drivers are currently supported:
+//!
+//! - System clock
+//! - GPIO
+//! - Watchdog
+//!
+//! # Important note about documentation
+//!
+//! The documentation available on docs.rs only covers a single chip
+//! ([PSC3M5FDS2AFQ1](https://www.infineon.com/part/PSC3M5FDS2AFQ1), a PSOC Control C3 device).
+//! Available drivers and APIs vary across devices. It is recommended to build documentation locally
+//! for your specific chip by running `cargo doc --open` in your project.
+//!
+//! # Getting started
+//!
+//! To build an application from scratch, add `psoc` as a dependency in your `Cargo.toml` and
+//! specify your device with a feature flag. You'll also need
+//! [`cortex-m-rt`](https://crates.io/crates/cortex-m-rt), and a panic handler such as
+//! [`panic-halt`](https://crates.io/crates/panic-halt) or
+//! [`panic-probe`](https://crates.io/crates/panic-probe).
+//!
+//! ```toml
+//! [dependencies]
+//! psoc = { version = "0.1", features = ["device-psc3m5fds2afq1"] }
+//!
+//! cortex-m-rt = "0.7.5"
+//! panic-halt = "1.0.0"
+//! ```
+//!
+//!
+//! Specify flashing, linker, and target options in `.cargo/config.toml`:
+//!
+//! ```toml
+//! [target.'cfg(all(target_arch = "arm", target_os = "none"))']
+//! runner = ["probe-rs", "run", "--log-format=oneline", "--speed=16000"]
+//!
+//! [build]
+//! rustflags = [
+//!     "-Clink-arg=-Tpsoc.x",
+//!     "-Clink-arg=-Tdefmt.x",
+//!     "-C", "link-arg=--nmagic"
+//! ]
+//!
+//! # Pick ONE of these for your target
+//! # target = "thumbv6m-none-eabi"         # Cortex-M0/M0+
+//! # target = "thumbv7m-none-eabi"         # Cortex-M3
+//! # target = "thumbv7em-none-eabi"        # Cortex-M4/M7 (no FPU)
+//! # target = "thumbv7em-none-eabihf"      # Cortex-M4/M7 (with FPU)
+//! # target = "thumbv8m.main-none-eabi"    # Cortex-M33/M55/M85 (no FPU)
+//! target = "thumbv8m.main-none-eabihf"    # Cortex-M33/M55/M85 (with FPU)
+//! ```
+//!
+//! Write a main function and initialize the device:
+//!
+//! ```rust
+//! #![no_main]
+//! #![no_std]
+//!
+//! use panic_halt as _;
+//!
+//! #[cortex_m_rt::entry]
+//! fn main() -> ! {
+//!     let mut device = psoc::device::Device::take();
+//!     // Initialize clocks
+//!     device.clock.configure(&Default::default(), None);
+//!
+//!     // Initialize an LED pin
+//!     let led_port = device
+//!         .gpio
+//!         .8
+//!         .p5(psoc::gpio::mode::Strong::<false>, Default::default())
+//!         .initialize();
+//!     let mut led_pin = led_port.5;
+//!     loop {
+//!         led_pin.toggle();
+//!         psoc::sys::delay_microseconds(500_000);
+//!     }
+//! }
+//! ```
+//!
+//! Install probe-rs, and flash with `cargo flash --release`.
+//!
+//! See the [example applications](https://github.com/Infineon/psoc-rs/tree/main/examples) for
+//! examples on how to structure applications and BSPS, and recommended configuration for
+//! improved compiler optimizations and IDE integration.
+//!
+//! # Cargo features
+//!
+//! The following feature flags are provided:
+//!
+//! - `device-*`: Selects a specific chip to build for. Exactly one chip must be selected.
+//! - `core-*`: For multi-core devices, selects a specific core to build for. Exactly one core must
+//!   be selected (see below for more information about multi-core support).
+//! - `boot-image`: If targetting a multi-core device and selecting a core other than one used to
+//!   boot the system, this flag adds a small bootloader to your application which starts up the
+//!   selected core and launches your application. Required for running on a non-boot core (such as
+//!   the Cortex-M4 on PSOC 6), unless you already have another binary running on the boot core.
+//! - `defmt`: Enables support for the [`defmt`](https://crates.io/crates/defmt) formatting library.
+//! - `embassy-time`: Implements an [`embassy-time`](https://crates.io/crates/embassy-time) driver
+//!   using a multi-counter watchdog timer, enabling the use of the [Embassy](https://embassy.dev)
+//!   framework. You must call `psoc::sys::embassy_time::init()` in your application startup to
+//!   select a MCWDT instance to use and initialize the driver.
+//! - `fault-handler`: Enables a default HardFault handler which prints a register dump using
+//!   `defmt`.
 //!
 //! # Driver Model and Lifecycle
 //!
@@ -84,6 +190,19 @@
 //! containing unconfigured driver instances for all hardware available on your chip. An
 //! unconfigured driver instance is a zero-sized type representing an uninitialized hardware block
 //! and provididing configuration functions allowing you to create and initialize a driver.
+//!
+//! ## Multi-core devices
+//!
+//! Multi-core support is still somewhat TBD. Multi-core applications will be consist of a separate
+//! binary per core rather than one binary with multiple "threads" (because different cores may have
+//! different ISA versions, and may not have cache coherency across the entire memory space).
+//!
+//! Right now, we don't provide any out-of-the-box way to build applications targetting multiple
+//! cores (you can wrangle the linker scripts yourself if you want to do that), but we do have boot
+//! images allowing you to easily run an application on a non-boot core (such as the CM4 on PSOC 6).
+//! The boot image is a small binary that runs on the boot core, starts the application on the other
+//! core, and goes to sleep. The boot images are selected by selecting a non-boot core by enabling
+//! the `boot-image` Cargo feature.
 //!
 //! ## Interrupts
 //!

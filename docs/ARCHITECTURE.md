@@ -28,6 +28,7 @@ The following directories contain supplemental code and data:
 - `ld/`: Linker script templates.
 - `scripts/`: Utility scripts for assisting with development.
   - `check_all.rs`: Runs `cargo check` on all supported dies (or all devices, if the `--all` flag is used), and builds all the examples on all supported BSPs.
+- `utils/`: Device-agnostic utility types and data structures
 
 ## Driver versioning and reuse
 
@@ -113,12 +114,6 @@ The `psoc` and `drivers` crates both have build scripts that use device features
   - For a boolean feature, the `cfg` flag is just the name of the feature: `#[cfg(mcwdt0)]`.
   - For a key-value feature, the `cfg` flag is the name of the feature and its value: `#[cfg(clock_path_fll = "0")]`.
   - For a versioned feature, two `cfg` flags are generated: one for the presence of the feature, and one for the version: `#[cfg(mxs40sioss)]` and `#[cfg(mxs40sioss_version = "v1.3")]`.
-
-## Multi-core devices
-
-Multi-core support is still somewhat TBD. Multi-core applications will be treated as separate projects (one per core), rather than one project with multiple "threads" (because different cores may have different ISA versions, and may not have cache coherency across the entire memory space).
-
-Right now, we don't provide any out-of-the-box way to build applications for multiple cores (you can wrangle the linker scripts yourself if you want to do that), but we do have boot images allowing you to easily run an application on a non-boot core (such as the CM4 on PSOC 6). The boot image is a small binary that runs on the boot core, starts the application on the other core, and goes to sleep. The boot images are selected by selecting a non-boot core enabling the `boot-image` feature on the crate.
 
 ## Other notes
 

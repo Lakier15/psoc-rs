@@ -29,7 +29,7 @@
 #     See the License for the specific language governing permissions and
 # 
 #     limitations under the License.
-# Generated from SVD 1.0, with svd2pac 0.7.0 on Tue, 12 May 2026 17:21:48 +0000
+# Generated from SVD 1.0, with svd2pac 0.7.0 on Fri, 15 May 2026 21:08:50 +0000
 
 [package]
 name = "psoc-pac-psc3"
@@ -42,6 +42,7 @@ keywords = ["no_std", "infineon"]
 categories = ["embedded","hardware-support","no-std","no-std::no-alloc"]
 license-file = "LICENSE.txt"
 readme = "README.md"
+repository = "https://github.com/Infineon/psoc-rs"
 
 [lib]
 test = false

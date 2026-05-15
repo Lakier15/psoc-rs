@@ -3,6 +3,8 @@ name = "psoc-devices"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
+repository = "https://github.com/Infineon/psoc-rs"
+description = "Device metadata for psoc-rs"
 
 [dependencies]
 prettyplease = "0.2.37"

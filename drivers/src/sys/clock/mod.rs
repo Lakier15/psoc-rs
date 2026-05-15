@@ -535,6 +535,12 @@ impl ClockConfig {
     };
 }
 
+impl Default for ClockConfig {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 /// A clock source for the high-frequency clock paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClockSource {

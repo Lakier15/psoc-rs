@@ -10,7 +10,7 @@ test = false
 
 
 [dependencies]
-psoc = { version = "0.0.0", path = "../.." }
+psoc = { version = "0.1.0", path = "../.." }
 cy8ckit-062s2-43012 = { path = "../bsps/cy8ckit-062s2-43012", optional = true }
 kit-psc3m5-evk      = { path = "../bsps/kit-psc3m5-evk", optional = true }
 

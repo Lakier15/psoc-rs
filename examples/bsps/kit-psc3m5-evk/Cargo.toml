@@ -5,4 +5,4 @@ edition = "2024"
 license = "Apache-2.0"
 
 [dependencies]
-psoc = { path = "../../..", features = ["device-psc3m5fds2afq1", "core-cm33_s", "embassy-time"] }
+psoc = { version = "0.1.0", path = "../../..", features = ["device-psc3m5fds2afq1", "core-cm33_s", "embassy-time"] }
