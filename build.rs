@@ -86,7 +86,7 @@ fn main() {
 
     let selected_memory_x = PathBuf::from("ld")
         .join(die.name)
-        .join(format!("{}.x", mpn));
+        .join(format!("{}.x", mpn.to_lowercase()));
     println!("cargo:rerun-if-changed=ld/psoc.x");
     println!("cargo:rerun-if-changed={}", selected_memory_x.display());
 

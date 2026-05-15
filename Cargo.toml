@@ -5,7 +5,7 @@ exclude = ["examples", "macros", "devices"]
 
 [package]
 name = "psoc"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description =  "Rust drivers and hardware abstraction layer for Infineon PSOC microcontrollers"
 readme = "README.md"
