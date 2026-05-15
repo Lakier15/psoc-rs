@@ -14,9 +14,9 @@
 
 use core::{fmt::Debug, marker::PhantomData, num::NonZeroU32, sync::atomic::AtomicU32};
 
-use die::srss::{clk_dsi_select::DsiMux, clk_path_select::PathMux};
+use regs::srss::{clk_dsi_select::DsiMux, clk_path_select::PathMux};
 
-use crate::die;
+use crate::regs;
 
 #[cfg(any(mxs40srss, mxs40ssrss))]
 /// Frequency-locked loops.
@@ -252,22 +252,22 @@ impl SysClock {
         };
 
         unsafe {
-            die::CPUSS
+            regs::CPUSS
                 .rom_ctl()
                 .modify(|r| r.fast_ws().set(0).slow_ws().set(ram_wait_states));
-            die::CPUSS
+            regs::CPUSS
                 .ram0_ctl0()
                 .modify(|r| r.fast_ws().set(0).slow_ws().set(ram_wait_states));
             #[cfg(ramc1)]
-            die::CPUSS
+            regs::CPUSS
                 .ram1_ctl0()
                 .modify(|r| r.fast_ws().set(0).slow_ws().set(ram_wait_states));
             #[cfg(ramc2)]
-            die::CPUSS
+            regs::CPUSS
                 .ram2_ctl0()
                 .modify(|r| r.fast_ws().set(0).slow_ws().set(ram_wait_states));
 
-            die::FLASHC
+            regs::FLASHC
                 .flash_ctl()
                 .modify(|r| r.main_ws().set(flash_wait_states));
         }
@@ -618,9 +618,9 @@ where
         let (path_select, dsi_select) = source.value();
         unsafe {
             if let Some(dsi_select) = dsi_select {
-                die::SRSS.clk_dsi_select()[N].init(|r| r.dsi_mux().set(dsi_select));
+                regs::SRSS.clk_dsi_select()[N].init(|r| r.dsi_mux().set(dsi_select));
             }
-            die::SRSS.clk_path_select()[N].init(|r| r.path_mux().set(path_select));
+            regs::SRSS.clk_path_select()[N].init(|r| r.path_mux().set(path_select));
         }
     }
 }
@@ -721,7 +721,7 @@ impl<const N: usize> ClockHf<N> {
 
         let value = config
             .map(|config| {
-                let mut value = die::srss::ClkRootSelect::default();
+                let mut value = regs::srss::ClkRootSelect::default();
                 value = value.enable().set(true);
 
                 value = value.root_mux().set(
@@ -750,19 +750,19 @@ impl<const N: usize> ClockHf<N> {
         unsafe {
             #[cfg(mxs40ssrss)]
             if config.is_some_and(|c| c.source_path == ClockHfIn::Imo) {
-                die::SRSS.clk_direct_select()[N].init(|r| {
+                regs::SRSS.clk_direct_select()[N].init(|r| {
                     r.direct_mux()
-                        .set(die::srss::clk_direct_select::DirectMux::IMO)
+                        .set(regs::srss::clk_direct_select::DirectMux::IMO)
                 });
             }
 
-            die::SRSS.clk_root_select()[N].write(value);
+            regs::SRSS.clk_root_select()[N].write(value);
 
             #[cfg(mxs40ssrss)]
             if config.is_none_or(|c| c.source_path != ClockHfIn::Imo) {
-                die::SRSS.clk_direct_select()[N].init(|r| {
+                regs::SRSS.clk_direct_select()[N].init(|r| {
                     r.direct_mux()
-                        .set(die::srss::clk_direct_select::DirectMux::ROOT_MUX)
+                        .set(regs::srss::clk_direct_select::DirectMux::ROOT_MUX)
                 });
             }
         }
@@ -783,18 +783,18 @@ impl<const N: usize> ClockHf<N> {
     }
 
     #[cfg(mxs40srss)]
-    fn validate_divider(divider: u8) -> die::srss::clk_root_select::RootDiv {
+    fn validate_divider(divider: u8) -> regs::srss::clk_root_select::RootDiv {
         match divider {
-            1 => die::srss::clk_root_select::RootDiv::NO_DIV,
-            2 => die::srss::clk_root_select::RootDiv::DIV_BY_2,
-            4 => die::srss::clk_root_select::RootDiv::DIV_BY_4,
-            8 => die::srss::clk_root_select::RootDiv::DIV_BY_8,
+            1 => regs::srss::clk_root_select::RootDiv::NO_DIV,
+            2 => regs::srss::clk_root_select::RootDiv::DIV_BY_2,
+            4 => regs::srss::clk_root_select::RootDiv::DIV_BY_4,
+            8 => regs::srss::clk_root_select::RootDiv::DIV_BY_8,
             _ => panic!("Invalid divider value"),
         }
     }
 
     #[cfg(mxs40ssrss)]
-    fn validate_divider(divider: u8) -> die::srss::clk_root_select::RootDivInt {
+    fn validate_divider(divider: u8) -> regs::srss::clk_root_select::RootDivInt {
         debug_assert!(matches!(divider, 1..=16));
         (divider - 1).into()
     }
@@ -929,8 +929,8 @@ impl ClockLf<'_> {
 
     /// Sets the source of the low-frequency clock.
     pub fn set_source(&mut self, source: ClockLfIn) {
-        use die::srss::clk_select::LfclkSel;
-        use die::srss::wdt_ctl::WdtLock;
+        use regs::srss::clk_select::LfclkSel;
+        use regs::srss::wdt_ctl::WdtLock;
         unsafe {
             #[cfg(mxs40ssrss)]
             if let ClockLfIn::Eco {
@@ -939,18 +939,18 @@ impl ClockLf<'_> {
             } = source
             {
                 debug_assert!(matches!(integer_divider, 1..=1024));
-                die::SRSS.clk_eco_prescale().init(|r| {
+                regs::SRSS.clk_eco_prescale().init(|r| {
                     r.eco_int_div()
                         .set(integer_divider - 1)
                         .eco_frac_div()
                         .set(fractional_divider)
                 });
-                die::SRSS
+                regs::SRSS
                     .clk_eco_config()
                     .modify(|r| r.eco_div_enable().set(true));
-                while !die::SRSS.clk_eco_prescale().read().eco_div_enabled().get() {}
+                while !regs::SRSS.clk_eco_prescale().read().eco_div_enabled().get() {}
             } else {
-                die::SRSS
+                regs::SRSS
                     .clk_eco_config()
                     .modify(|r| r.eco_div_enable().set(false));
             }
@@ -963,19 +963,21 @@ impl ClockLf<'_> {
 
             critical_section::with(|_cs| {
                 // Unlock the WDT.
-                let wdt_ctl = die::SRSS.wdt_ctl().read();
+                let wdt_ctl = regs::SRSS.wdt_ctl().read();
 
-                die::SRSS
+                regs::SRSS
                     .wdt_ctl()
                     .write(wdt_ctl.wdt_lock().set(WdtLock::CLR_0));
-                die::SRSS
+                regs::SRSS
                     .wdt_ctl()
                     .write(wdt_ctl.wdt_lock().set(WdtLock::CLR_1));
 
-                die::SRSS.clk_select().modify(|r| r.lfclk_sel().set(source));
+                regs::SRSS
+                    .clk_select()
+                    .modify(|r| r.lfclk_sel().set(source));
 
                 if wdt_ctl.wdt_lock().get() != WdtLock::new(0) {
-                    die::SRSS
+                    regs::SRSS
                         .wdt_ctl()
                         .write(wdt_ctl.wdt_lock().set(WdtLock::SET_01));
                 }
@@ -985,14 +987,14 @@ impl ClockLf<'_> {
 
     /// Returns the currently-selected source for the low-frequency clock.
     pub fn source(&self) -> ClockLfIn {
-        use die::srss::clk_select::LfclkSel;
+        use regs::srss::clk_select::LfclkSel;
         unsafe {
-            match die::SRSS.clk_select().read().lfclk_sel().get() {
+            match regs::SRSS.clk_select().read().lfclk_sel().get() {
                 LfclkSel::ILO => ClockLfIn::Ilo,
                 LfclkSel::WCO => ClockLfIn::Wco,
                 #[cfg(mxs40ssrss)]
                 LfclkSel::ECO_PRESCALER => {
-                    let prescale = die::SRSS.clk_eco_prescale().read();
+                    let prescale = regs::SRSS.clk_eco_prescale().read();
                     ClockLfIn::Eco {
                         integer_divider: prescale.eco_int_div().get() + 1,
                         fractional_divider: prescale.eco_frac_div().get(),
@@ -1035,20 +1037,20 @@ impl Ilo<'_> {
     ///
     /// If `config` is `None`, the ILO is disabled.
     pub fn configure(&mut self, config: Option<&IloConfig>) {
-        use die::srss::wdt_ctl::WdtLock;
+        use regs::srss::wdt_ctl::WdtLock;
         unsafe {
             critical_section::with(|_cs| {
                 // Unlock the WDT.
-                let wdt_ctl = die::SRSS.wdt_ctl().read();
+                let wdt_ctl = regs::SRSS.wdt_ctl().read();
 
-                die::SRSS
+                regs::SRSS
                     .wdt_ctl()
                     .write(wdt_ctl.wdt_lock().set(WdtLock::CLR_0));
-                die::SRSS
+                regs::SRSS
                     .wdt_ctl()
                     .write(wdt_ctl.wdt_lock().set(WdtLock::CLR_1));
 
-                die::SRSS.clk_ilo_config().init(|r| {
+                regs::SRSS.clk_ilo_config().init(|r| {
                     r.enable()
                         .set(config.is_some())
                         .ilo_backup()
@@ -1056,7 +1058,7 @@ impl Ilo<'_> {
                 });
 
                 if wdt_ctl.wdt_lock().get() != WdtLock::new(0) {
-                    die::SRSS
+                    regs::SRSS
                         .wdt_ctl()
                         .write(wdt_ctl.wdt_lock().set(WdtLock::SET_01));
                 }
@@ -1097,7 +1099,7 @@ impl Wco<'_> {
     /// If `config` is `None`, the WCO is disabled.
     pub fn configure(&mut self, config: Option<&WcoConfig>) {
         unsafe {
-            die::BACKUP.ctl().modify(|r| {
+            regs::BACKUP.ctl().modify(|r| {
                 r.wco_en()
                     .set(config.is_some())
                     .wco_bypass()
@@ -1107,10 +1109,10 @@ impl Wco<'_> {
             // Wait for the WCO to be enabled.
             if config.is_some() {
                 #[cfg(mxs40ssrss)]
-                while !die::BACKUP.wco_status().read().wco_ok().get() {}
+                while !regs::BACKUP.wco_status().read().wco_ok().get() {}
 
                 #[cfg(mxs40srss)]
-                while !die::BACKUP.status().read().wco_ok().get() {}
+                while !regs::BACKUP.status().read().wco_ok().get() {}
             }
         }
     }

@@ -23,12 +23,12 @@
 // express or implied. See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::die;
-pub use crate::die::Interrupt;
+use crate::regs;
+pub use crate::regs::Interrupt;
 
 cfg_select! {
     not(core = "cm0") => {
-        use die::NVIC;
+        use regs::NVIC;
 
         /// Disables `interrupt`.
         pub fn mask(interrupt: Interrupt) {
@@ -43,13 +43,13 @@ cfg_select! {
         /// Sets the priority of `interrupt`.
         ///
         /// Note: only the most-significant bits of `priority` are used, depending on the number of
-        /// priority bits implemented by the device (see [`die::NVIC_PRIO_BITS`]).
+        /// priority bits implemented by the device (see [`regs::NVIC_PRIO_BITS`]).
         pub fn set_priority(interrupt: Interrupt, priority: u8) {
             // SAFETY: we use PRIMASK for critical-section, which is not broken by changing interrupt
             // priorities
             // On non-CM0 cores, set_priority is atomic
             unsafe {
-                die::CorePeripherals::steal()
+                regs::CorePeripherals::steal()
                     .NVIC
                     .set_priority(interrupt, priority)
             }
@@ -57,12 +57,12 @@ cfg_select! {
 
         /// Gets the priority of `interrupt`.
         pub fn get_priority(interrupt: Interrupt) -> u8 {
-            die::NVIC::get_priority(interrupt)
+            regs::NVIC::get_priority(interrupt)
         }
     },
     all(core = "cm0", not(die = "psoc6_01")) => {
         use cortex_m::peripheral::scb::VectActive;
-        use die::{AsPtr, Reg, cpuss::Cm0Int0Status_SPEC};
+        use regs::{AsPtr, Reg, cpuss::Cm0Int0Status_SPEC};
 
         const NUM_HW_INTERRUPTS: u8 = 8;
 
@@ -79,26 +79,26 @@ cfg_select! {
         pub fn mask(interrupt: Interrupt) {
             // critical section avoids race wtih set_priority
             critical_section::with(|_cs| {
-                unsafe { die::CPUSS.cm0_system_int_ctl()[interrupt as usize].modify(|r| r.cpu_int_valid().set(false)) }
+                unsafe { regs::CPUSS.cm0_system_int_ctl()[interrupt as usize].modify(|r| r.cpu_int_valid().set(false)) }
             })
         }
 
         /// Enables `interrupt`.
         pub fn unmask(interrupt: Interrupt) {
             critical_section::with(|_cs| {
-                unsafe { die::CPUSS.cm0_system_int_ctl()[interrupt as usize].modify(|r| r.cpu_int_valid().set(true)) }
+                unsafe { regs::CPUSS.cm0_system_int_ctl()[interrupt as usize].modify(|r| r.cpu_int_valid().set(true)) }
             })
         }
 
         /// Sets the priority of `interrupt`.
         ///
         /// Note: only the most-significant bits of `priority` are used, depending on the number of
-        /// priority bits implemented by the device (see [`die::NVIC_PRIO_BITS`]).
+        /// priority bits implemented by the device (see [`regs::NVIC_PRIO_BITS`]).
         pub fn set_priority(interrupt: Interrupt, priority: u8) {
             // critical section avoids race with mask/unmask
             critical_section::with(|_cs| {
                 unsafe {
-                    die::CPUSS.cm0_system_int_ctl()[interrupt as usize].modify(|r| r.cpu_int_idx().set(priority >> 5))
+                    regs::CPUSS.cm0_system_int_ctl()[interrupt as usize].modify(|r| r.cpu_int_idx().set(priority >> 5))
                 }
             })
         }
@@ -106,19 +106,19 @@ cfg_select! {
         /// Gets the priority of `interrupt`.
         pub fn get_priority(interrupt: Interrupt) -> u8 {
             unsafe {
-                die::CPUSS.cm0_system_int_ctl()[interrupt as usize].read().cpu_int_idx().get() << 5
+                regs::CPUSS.cm0_system_int_ctl()[interrupt as usize].read().cpu_int_idx().get() << 5
             }
         }
 
         unsafe extern "C" fn multiplexed_interrupt_handler() {
-            if let VectActive::Interrupt { irqn:  n @ 0..NUM_HW_INTERRUPTS } = die::SCB::vect_active() {
+            if let VectActive::Interrupt { irqn:  n @ 0..NUM_HW_INTERRUPTS } = regs::SCB::vect_active() {
                 unsafe {
-                    let status_reg = Reg::<Cm0Int0Status_SPEC, die::R>::from_ptr(die::CPUSS.cm0_int0_status().as_ptr().byte_add(n as usize * 4));
+                    let status_reg = Reg::<Cm0Int0Status_SPEC, regs::R>::from_ptr(regs::CPUSS.cm0_int0_status().as_ptr().byte_add(n as usize * 4));
                     let status = status_reg.read();
 
                     if status.system_int_valid().get() {
                         let interrupt = status.system_int_idx().get() as usize;
-                        let handler = core::mem::transmute_copy::<die::Vector, unsafe extern "C" fn()>(&die::__INTERRUPTS[interrupt]);
+                        let handler = core::mem::transmute_copy::<regs::Vector, unsafe extern "C" fn()>(&regs::__INTERRUPTS[interrupt]);
                         handler();
                     }
                 }
@@ -133,7 +133,7 @@ cfg_select! {
         // psoc6_01 allows mapping one interrupt line to only one interrupt.
 
         use cortex_m::peripheral::scb::VectActive;
-        use die::AsPtr;
+        use regs::AsPtr;
 
         const NUM_HW_INTERRUPTS: u8 = 32;
 
@@ -145,7 +145,7 @@ cfg_select! {
         // (priority << 5) | line
         //
         // NOTE: we don't indicate whether an interrupt is unmapped
-        static mut INTERRUPT_MAPPING: [u8; die::__INTERRUPTS.len()] = [0; die::__INTERRUPTS.len()];
+        static mut INTERRUPT_MAPPING: [u8; regs::__INTERRUPTS.len()] = [0; regs::__INTERRUPTS.len()];
 
         const NO_INTERRUPT: u8 = 240;
 
@@ -154,7 +154,7 @@ cfg_select! {
             critical_section::with(|_cs| {
                 unsafe {
                     let line = INTERRUPT_MAPPING[interrupt as usize] & 0x1F;
-                    let regs = die::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>();
+                    let regs = regs::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>();
 
                     let reg = regs.add(line as usize / 4);
                     let mut value = reg.read_volatile().to_le_bytes();
@@ -172,7 +172,7 @@ cfg_select! {
                 unsafe {
                     let mapping = INTERRUPT_MAPPING[interrupt as usize];
                     let (priority, line) = (mapping >> 5, mapping & 0x1F);
-                    let regs = die::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>();
+                    let regs = regs::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>();
 
                     let reg = regs.add(line as usize / 4);
                     let value = reg.read_volatile().to_le_bytes();
@@ -189,7 +189,7 @@ cfg_select! {
                             if value[line] == NO_INTERRUPT {
                                 value[line] = interrupt as u8;
                                 reg.write_volatile(u32::from_le_bytes(value));
-                                die::CorePeripherals::steal().NVIC.set_priority(HwInterruptNumber(line as u16 + reg_offset as u16 * 4), priority);
+                                regs::CorePeripherals::steal().NVIC.set_priority(HwInterruptNumber(line as u16 + reg_offset as u16 * 4), priority);
                                 INTERRUPT_MAPPING[interrupt as usize] = (priority << 5) | (reg_offset * 4 + line as u8);
                                 return;
                             }
@@ -204,17 +204,17 @@ cfg_select! {
         /// Sets the priority of `interrupt`.
         ///
         /// Note: only the most-significant bits of `priority` are used, depending on the number of
-        /// priority bits implemented by the device (see [`die::NVIC_PRIO_BITS`]).
+        /// priority bits implemented by the device (see [`regs::NVIC_PRIO_BITS`]).
         pub fn set_priority(interrupt: Interrupt, priority: u8) {
             critical_section::with(|_cs| {
                 unsafe {
                     let line = INTERRUPT_MAPPING[interrupt as usize] & 0x1F;
                     INTERRUPT_MAPPING[interrupt as usize] = (priority << 5) | line;
 
-                    let reg = die::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>().add(line as usize / 4);
+                    let reg = regs::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>().add(line as usize / 4);
                     let value = reg.read_volatile().to_le_bytes();
                     if value[line as usize % 4] == interrupt as u8 {
-                        die::CorePeripherals::steal().NVIC.set_priority(HwInterruptNumber(line as u16), priority);
+                        regs::CorePeripherals::steal().NVIC.set_priority(HwInterruptNumber(line as u16), priority);
                     };
                 }
             });
@@ -240,8 +240,8 @@ cfg_select! {
         unsafe extern "C" fn multiplexed_interrupt_handler() {
             unsafe {
                 let vect_num = critical_section::with(|_cs| {
-                    if let VectActive::Interrupt { irqn:  n @ 0..NUM_HW_INTERRUPTS } = die::SCB::vect_active() {
-                        let reg = die::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>().add(n as usize / 4);
+                    if let VectActive::Interrupt { irqn:  n @ 0..NUM_HW_INTERRUPTS } = regs::SCB::vect_active() {
+                        let reg = regs::CPUSS.cm0_int_ctl0().as_ptr().cast::<u32>().add(n as usize / 4);
                         let value = reg.read_volatile().to_le_bytes();
                         Some(value[n as usize % 4])
                     } else {
@@ -249,7 +249,7 @@ cfg_select! {
                     }
                 });
                 if let Some(interrupt) = vect_num && interrupt != NO_INTERRUPT {
-                    let handler = core::mem::transmute_copy::<die::Vector, unsafe extern "C" fn()>(&die::__INTERRUPTS[interrupt as usize]);
+                    let handler = core::mem::transmute_copy::<regs::Vector, unsafe extern "C" fn()>(&regs::__INTERRUPTS[interrupt as usize]);
                     handler();
                 }
             }
@@ -304,6 +304,6 @@ unsafe extern "C" fn __pre_init() {
         NVIC_ISER = const 0xE000_E100usize,
         NVIC_IPR = const 0xE000_E400usize,
         CPUSS_CM0_SYSTEM_INT_CTL0 = const 0x40208000usize,
-        NUM_INTERRUPTS = const die::__INTERRUPTS.len()
+        NUM_INTERRUPTS = const regs::__INTERRUPTS.len()
     )
 }

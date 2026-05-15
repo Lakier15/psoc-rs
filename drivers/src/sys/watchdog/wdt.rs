@@ -14,7 +14,7 @@
 use core::marker::PhantomData;
 
 use crate::{
-    die::{self, srss::wdt_ctl},
+    regs::{self, srss::wdt_ctl},
     security::{self, Security},
 };
 
@@ -66,11 +66,11 @@ impl<Sec: Security> Wdt<Sec> {
         // that the sysclock driver sometimes need to unlock the WDT. Thus, access to WDT_CTL must
         // be atomic, even though we have an &mut Wdt.
         critical_section::with(|_cs| unsafe {
-            let wdt_ctl = die::SRSS.wdt_ctl().read();
-            die::SRSS
+            let wdt_ctl = regs::SRSS.wdt_ctl().read();
+            regs::SRSS
                 .wdt_ctl()
                 .write(wdt_ctl.wdt_lock().set(wdt_ctl::WdtLock::CLR_0));
-            die::SRSS
+            regs::SRSS
                 .wdt_ctl()
                 .write(wdt_ctl.wdt_lock().set(wdt_ctl::WdtLock::CLR_1));
         });
@@ -109,7 +109,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     #[cfg(mxs40ssrss)]
     pub fn set_clock_source(&mut self, clock_source: ClockSource) {
         critical_section::with(|_cs| unsafe {
-            die::SRSS.wdt_ctl().modify(|r| {
+            regs::SRSS.wdt_ctl().modify(|r| {
                 r.wdt_clk_sel()
                     .set(wdt_ctl::WdtClkSel::new(clock_source as u8))
             })
@@ -121,7 +121,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     pub fn clock_source(&self) -> ClockSource {
         critical_section::with(|_cs| unsafe {
             core::mem::transmute::<u8, ClockSource>(
-                die::SRSS.wdt_ctl().read().wdt_clk_sel().get().0,
+                regs::SRSS.wdt_ctl().read().wdt_clk_sel().get().0,
             )
         })
     }
@@ -135,13 +135,13 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     /// The WDT is enabled by default.
     pub fn set_enabled(&mut self, enabled: bool) {
         critical_section::with(|_cs| unsafe {
-            die::SRSS.wdt_ctl().modify(|r| r.wdt_en().set(enabled))
+            regs::SRSS.wdt_ctl().modify(|r| r.wdt_en().set(enabled))
         })
     }
 
     /// Returns `true` if the watchdog timer is enabled.
     pub fn enabled(&self) -> bool {
-        critical_section::with(|_cs| unsafe { die::SRSS.wdt_ctl().read().wdt_en().get() })
+        critical_section::with(|_cs| unsafe { regs::SRSS.wdt_ctl().read().wdt_en().get() })
     }
 
     /// Sets the match value for the watchdog counter.
@@ -150,12 +150,12 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     /// unserviced interrupts cause a device reset on the third match. Upper counter bits may be
     /// excluded from the comparison; see [`set_matched_bits`][Self::set_matched_bits].
     pub fn set_match_value(&mut self, value: Counter) {
-        unsafe { die::SRSS.wdt_match().modify(|r| r.r#match().set(value)) }
+        unsafe { regs::SRSS.wdt_match().modify(|r| r.r#match().set(value)) }
     }
 
     /// Returns the current match value for the watchdog counter.
     pub fn match_value(&self) -> Counter {
-        unsafe { die::SRSS.wdt_match().read().r#match().get() }
+        unsafe { regs::SRSS.wdt_match().read().r#match().get() }
     }
 
     /// Sets the index of the highest counter bit included in the match comparison.
@@ -169,7 +169,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
             mxs40ssrss => {
                 debug_assert!(msb <= 31, "msb must be at most 31");
                 unsafe {
-                    die::SRSS
+                    regs::SRSS
                         .wdt_match2()
                         .modify(|r| r.ignore_bits_above().set(msb))
                 }
@@ -177,7 +177,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
             mxs40srss => {
                 debug_assert!(msb <= 15, "msb must be at most 15");
                 unsafe {
-                    die::SRSS
+                    regs::SRSS
                         .wdt_match()
                         .modify(|r| r.ignore_bits().set(15 - msb))
                 }
@@ -191,10 +191,10 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     pub fn matched_bits(&self) -> u8 {
         cfg_select! {
             mxs40ssrss => {
-                unsafe { die::SRSS.wdt_match2().read().ignore_bits_above().get() }
+                unsafe { regs::SRSS.wdt_match2().read().ignore_bits_above().get() }
             }
             mxs40srss => {
-                15 - unsafe { die::SRSS.wdt_match().read().ignore_bits().get() }
+                15 - unsafe { regs::SRSS.wdt_match().read().ignore_bits().get() }
             }
         }
     }
@@ -202,7 +202,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     /// Locks the WDT.
     pub fn lock(self) {
         critical_section::with(|_cs| unsafe {
-            die::SRSS
+            regs::SRSS
                 .wdt_ctl()
                 .modify(|r| r.wdt_lock().set(wdt_ctl::WdtLock::SET_01))
         })

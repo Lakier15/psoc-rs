@@ -14,9 +14,9 @@
 use core::{marker::PhantomData, ops::Deref};
 
 #[cfg(mxs40ssrss)]
-use crate::die::srss::mcwdt_struct::mcwdt_config::{WdtLowerMode0, WdtLowerMode1};
+use crate::regs::srss::mcwdt_struct::mcwdt_config::{WdtLowerMode0, WdtLowerMode1};
 use crate::{
-    die::{
+    regs::{
         self, AsPtr, RegisterValue,
         srss::{
             McwdtStruct,
@@ -80,10 +80,10 @@ impl<const N: u8, Sec: Security> MultiWdt<N, Sec> {
         cfg_select! {
             not(mcwdt1) => {
                 let _ = N;
-                die::SRSS.mcwdt_struct().with_security(self.0)
+                regs::SRSS.mcwdt_struct().with_security(self.0)
             }
             _ => {
-                die::SRSS.mcwdt_struct().get(N as usize).with_security(self.0)
+                regs::SRSS.mcwdt_struct().get(N as usize).with_security(self.0)
             }
         }
     }

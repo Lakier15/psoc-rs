@@ -122,6 +122,6 @@ Right now, we don't provide any out-of-the-box way to build applications for mul
 
 ## Other notes
 
-Drivers must never import PAC crates directly; they should use the `crate::die` module, which re-exports the PAC for the current device.
+Drivers must never import PAC crates directly; they should use the `crate::regs` module, which re-exports the PAC for the current device.
 
 `portable_atomic` should be used instead of `core::sync::atomic` to allow for atomic operations on armv6 devices which don't have atomic read-modify-write operations.

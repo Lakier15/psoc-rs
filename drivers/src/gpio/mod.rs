@@ -34,7 +34,7 @@ use psoc_macros::hsiom;
 
 use crate::{
     NonExhaustive,
-    die::{self, RegisterValue},
+    regs::{self, RegisterValue},
     security::{self, Security, SecurityAttribute, WithSecurity},
 };
 
@@ -494,7 +494,7 @@ impl<const PORT: u8, const PIN: u8, Mode: PinMode, Sec: Security> Pin<PORT, PIN,
 
     /// Returns a pointer to the port registers for this pin.
     #[inline(always)]
-    pub fn port_regs(&self) -> die::gpio::Prt {
+    pub fn port_regs(&self) -> regs::gpio::Prt {
         unsafe { self.as_erased_ref().port_regs() }
     }
 
@@ -774,8 +774,8 @@ impl AnyPin<'_> {
 
     /// Returns a pointer to the port registers for this pin.
     #[inline(always)]
-    pub fn port_regs(&self) -> die::gpio::Prt {
-        die::GPIO.prt()[self.port as usize].with_security(self.security)
+    pub fn port_regs(&self) -> regs::gpio::Prt {
+        regs::GPIO.prt()[self.port as usize].with_security(self.security)
     }
 
     /// Drives the pin to the logic low state (as configured by the drive mode).
@@ -1070,7 +1070,7 @@ impl AnyPin<'_> {
     /// Returns true if this pin's interrupt is asserted.
     pub fn interrupt_asserted(&self) -> bool {
         unsafe {
-            die::GPIO.prt()[self.port as usize].intr().read().get_raw() & (1 << self.pin) != 0
+            regs::GPIO.prt()[self.port as usize].intr().read().get_raw() & (1 << self.pin) != 0
         }
     }
 

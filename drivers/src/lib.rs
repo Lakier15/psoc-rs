@@ -19,11 +19,11 @@
 #![no_std]
 #![warn(missing_docs, missing_debug_implementations)]
 
-pub mod die;
 #[cfg(feature = "fault-handler")]
 pub mod fault;
 pub mod gpio;
 pub mod interrupt;
+pub mod regs;
 pub mod security;
 pub mod sys;
 

@@ -18,7 +18,7 @@
 // limitations under the License.
 #![allow(missing_debug_implementations)] // The types in this module are private
 
-use die::RegisterValue;
+use regs::RegisterValue;
 
 #[cfg(trustzone)]
 use crate::security::WithSecurity;
@@ -82,17 +82,17 @@ impl PortAccess for PortRegAccess {
     //#[inline(always)]
     unsafe fn read(&self, reg: Reg) -> u32 {
         unsafe {
-            let port = die::GPIO
+            let port = regs::GPIO
                 .prt()
                 .get_unchecked(self.0 as usize)
                 .with_security(self.1);
-            let hsiom = die::HSIOM
+            let hsiom = regs::HSIOM
                 .prt()
                 .get_unchecked(self.0 as usize)
                 .with_security(self.1);
 
             #[cfg(trustzone)]
-            let hsiom_secure = die::HSIOM
+            let hsiom_secure = regs::HSIOM
                 .secure_prt()
                 .get_unchecked(self.0 as usize)
                 .with_security(self.1);
@@ -127,17 +127,17 @@ impl PortAccess for PortRegAccess {
     //#[inline(always)]
     unsafe fn write(&mut self, reg: Reg, v: u32) {
         unsafe {
-            let port = die::GPIO
+            let port = regs::GPIO
                 .prt()
                 .get_unchecked(self.0 as usize)
                 .with_security(self.1);
-            let hsiom = die::HSIOM
+            let hsiom = regs::HSIOM
                 .prt()
                 .get_unchecked(self.0 as usize)
                 .with_security(self.1);
 
             #[cfg(trustzone)]
-            let hsiom_secure = die::HSIOM
+            let hsiom_secure = regs::HSIOM
                 .secure_prt()
                 .get_unchecked(self.0 as usize)
                 .with_security(self.1);

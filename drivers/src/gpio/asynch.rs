@@ -127,9 +127,9 @@ macro_rules! impl_port {
 
                         if security.into().is_secure() {
                             #[cfg(trustzone)]
-                            interrupt::unmask(die::interrupt::[< IOSS_INTERRUPTS_SEC_GPIO_ $port >]);
+                            interrupt::unmask(regs::interrupt::[< IOSS_INTERRUPTS_SEC_GPIO_ $port >]);
                         } else {
-                            interrupt::unmask(die::interrupt::[< IOSS_INTERRUPTS_GPIO_ $port >]);
+                            interrupt::unmask(regs::interrupt::[< IOSS_INTERRUPTS_GPIO_ $port >]);
                         }
                     }
 
@@ -184,7 +184,7 @@ macro_rules! impl_port {
                     // Mask all interrupts for this port so they won't fire again.
                     // Wakers will check and clear the interrupt status bits, and unmask any interrupts
                     // they're still interested in.
-                    die::GPIO.prt()[$port].intr_mask().init(|r| r);
+                    regs::GPIO.prt()[$port].intr_mask().init(|r| r);
 
                     // When a GPIO interrupt comes in, wake all futures waiting on this port. This
                     // may cause some spurious wakeups when an application is simultaneously waiting on

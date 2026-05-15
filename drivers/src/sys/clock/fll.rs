@@ -11,7 +11,7 @@
 // express or implied. See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::{die, sys};
+use crate::{regs, sys};
 
 use super::{Bypass, Multiplier};
 
@@ -175,25 +175,25 @@ impl Multiplier for Fll {
     fn configure(&mut self, config: Option<&FllConfig>) {
         unsafe {
             if let Some(config) = config {
-                if die::SRSS.clk_fll_config().read().fll_enable().get() {
+                if regs::SRSS.clk_fll_config().read().fll_enable().get() {
                     // FLL is already enabled, disable it before applying the new configuration.
                     self.configure(None);
                 }
 
                 // 1. Configure FLL and CCO settings, but don't enable the FLL yet.
                 debug_assert!(config.multiplier <= 0x3FFFF);
-                let fll_config = die::srss::ClkFllConfig::default()
+                let fll_config = regs::srss::ClkFllConfig::default()
                     .fll_output_div()
                     .set(config.output_divider)
                     .fll_mult()
                     .set(config.multiplier)
                     .fll_enable()
                     .set(false);
-                die::SRSS.clk_fll_config().write(fll_config);
+                regs::SRSS.clk_fll_config().write(fll_config);
                 debug_assert!(matches!(config.reference_divider, 1..=8191));
                 #[cfg(mxs40srss)]
                 core::debug_assert!(matches!(config.lock_tolerance, 0..=511));
-                die::SRSS.clk_fll_config2().init(|mut r| {
+                regs::SRSS.clk_fll_config2().init(|mut r| {
                     r = r
                         .fll_ref_div()
                         .set(config.reference_divider)
@@ -208,7 +208,7 @@ impl Multiplier for Fll {
 
                 debug_assert!(config.p_gain <= 11);
                 debug_assert!(config.i_gain <= 11);
-                die::SRSS.clk_fll_config3().init(|r| {
+                regs::SRSS.clk_fll_config3().init(|r| {
                     r.fll_lf_pgain()
                         .set(config.p_gain)
                         .fll_lf_igain()
@@ -227,11 +227,11 @@ impl Multiplier for Fll {
 
                 debug_assert!(config.cco_frequency.range <= 4);
                 debug_assert!(config.cco_frequency.trim <= 0x1FF);
-                die::SRSS.clk_fll_config4().init(|r| {
+                regs::SRSS.clk_fll_config4().init(|r| {
                     r.cco_hw_update_dis()
                         .set(config.open_loop)
                         .cco_range()
-                        .set(die::srss::clk_fll_config4::CcoRange::new(
+                        .set(regs::srss::clk_fll_config4::CcoRange::new(
                             config.cco_frequency.range,
                         ))
                         .cco_freq()
@@ -241,18 +241,18 @@ impl Multiplier for Fll {
                 });
 
                 // 2. Wait for CCO to become ready.
-                while !die::SRSS.clk_fll_status().read().cco_ready().get() {}
+                while !regs::SRSS.clk_fll_status().read().cco_ready().get() {}
 
                 // 3. Enable the FLL.
-                die::SRSS
+                regs::SRSS
                     .clk_fll_config()
                     .write(fll_config.fll_enable().set(true));
 
                 if config.bypass_mode == Bypass::MultiplierOutputOnly {
                     // If the bypass mode is FLL output only, we need to switch it once the FLL is
                     // locked.
-                    while !die::SRSS.clk_fll_status().read().locked().get() {}
-                    die::SRSS.clk_fll_config3().modify(|r| {
+                    while !regs::SRSS.clk_fll_status().read().locked().get() {}
+                    regs::SRSS.clk_fll_config3().modify(|r| {
                         r.bypass_sel()
                             .set((Bypass::MultiplierOutputOnly as u8).into())
                     });
@@ -261,18 +261,18 @@ impl Multiplier for Fll {
                 // Disable the FLL.
 
                 // 1. Bypass the FLL output.
-                die::SRSS.clk_fll_config3().modify(|r| {
+                regs::SRSS.clk_fll_config3().modify(|r| {
                     r.bypass_sel()
                         .set((Bypass::ReferenceInputOnly as u8).into())
                 });
                 // Dummy read to ensure the write is posted.
-                _ = die::SRSS.clk_fll_config3().read();
+                _ = regs::SRSS.clk_fll_config3().read();
 
                 // 2. Wait at least 6 reference clock cycles.
                 sys::delay_microseconds(2);
 
                 // 3. Disable the CCO.
-                die::SRSS
+                regs::SRSS
                     .clk_fll_config4()
                     .modify(|r| r.cco_enable().set(false));
             }

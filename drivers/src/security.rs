@@ -46,7 +46,7 @@
 // express or implied. See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::die;
+use crate::regs;
 
 /// The address bit used to indicate secure- vs. non-secure access.
 #[cfg(trustzone)]
@@ -92,7 +92,7 @@ pub trait WithSecurity {
     fn with_security(self, security: impl Into<SecurityAttribute>) -> Self;
 }
 
-impl<T: die::AsPtr + 'static> WithSecurity for &T {
+impl<T: regs::AsPtr + 'static> WithSecurity for &T {
     fn with_security(self, security: impl Into<SecurityAttribute>) -> Self {
         unsafe { T::from_ptr(security.into().map_addr(self.as_ptr() as usize) as *mut u8) }
     }

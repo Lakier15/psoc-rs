@@ -91,7 +91,7 @@ pub fn optional_interrupt(args: TokenStream, input: TokenStream) -> TokenStream 
     f.block.stmts = iter::once(
         syn::parse2(quote! {{
             // Check that this interrupt actually exists
-            crate::die::interrupt::#interrupt_ident;
+            crate::regs::interrupt::#interrupt_ident;
         }})
         .unwrap(),
     )

@@ -12,7 +12,7 @@
 // limitations under the License.
 
 use crate::{
-    die::{self, RegisterValue},
+    regs::{self, RegisterValue},
     sys,
 };
 
@@ -176,7 +176,7 @@ impl<const N: usize> Multiplier for LpDpll<N> {
     #[inline]
     fn configure(&mut self, config: Option<&LpDpllConfig>) {
         unsafe {
-            let reg = &die::SRSS.clk_dpll_lp()[N];
+            let reg = &regs::SRSS.clk_dpll_lp()[N];
             if let Some(config) = config {
                 // If the PLL is already enabled, disable it first.
                 if reg.config().read().enable().get() {
@@ -184,7 +184,7 @@ impl<const N: usize> Multiplier for LpDpll<N> {
                 }
 
                 // Configure the PLL settings.
-                let config_reg = die::srss::clk_dpll_lp::Config::default()
+                let config_reg = regs::srss::clk_dpll_lp::Config::default()
                     .enable()
                     .set(false)
                     .bypass_sel()
@@ -234,7 +234,7 @@ impl<const N: usize> Multiplier for LpDpll<N> {
                         })
                 });
 
-                let gains = die::srss::clk_dpll_lp::Config5::default()
+                let gains = regs::srss::clk_dpll_lp::Config5::default()
                     .kp_int()
                     .set(config.p_gain)
                     .ki_int()
