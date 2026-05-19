@@ -1,0 +1,8 @@
+[package]
+name = "cy8cproto-062-4343w"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+psoc = { version = "0.1.0", path = "../../..", features = ["device-cy8c624abzi-s2d44", "core-cm4", "boot-image", "embassy-time"] }

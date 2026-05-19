@@ -18,6 +18,9 @@ cfg_select! {
     feature = "cy8ckit-062s2-43012" => {
         use cy8ckit_062s2_43012 as bsp;
     },
+    feature = "cy8cproto-062-4343w" => {
+        use cy8cproto_062_4343w as bsp;
+    },
     feature = "kit-psc3m5-evk" => {
         use kit_psc3m5_evk as bsp;
     },

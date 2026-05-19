@@ -39,6 +39,7 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "cy8ckit-062s2-43012",
+ "cy8cproto-062-4343w",
  "defmt",
  "defmt-rtt",
  "embassy-executor",
@@ -123,6 +124,13 @@ checksum = "790eea4361631c5e7d22598ecd5723ff611904e3344ce8720784c93e3d83d40b"
 
 [[package]]
 name = "cy8ckit-062s2-43012"
+version = "0.1.0"
+dependencies = [
+ "psoc",
+]
+
+[[package]]
+name = "cy8cproto-062-4343w"
 version = "0.1.0"
 dependencies = [
  "psoc",
@@ -599,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "psoc"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
