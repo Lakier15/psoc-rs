@@ -35,9 +35,9 @@ pub enum Reg {
     #[cfg(mxs40ioss)]
     DriveStrength,
 
-    #[cfg(mxs40sioss)]
+    #[cfg(any(mxs40sioss, mxs22ioss))]
     DriveStrength0,
-    #[cfg(mxs40sioss)]
+    #[cfg(any(mxs40sioss, mxs22ioss))]
     DriveStrength1,
 
     IntrCfg,
@@ -102,14 +102,14 @@ impl PortAccess for PortRegAccess {
 
                 #[cfg(mxs40ioss)]
                 Reg::Slew => port.cfg_out().read().get_raw() & 0xFFFF,
-                #[cfg(mxs40sioss)]
+                #[cfg(any(mxs40sioss, mxs22ioss))]
                 Reg::Slew => port.cfg_slew_ext().read().get_raw(),
 
                 #[cfg(mxs40ioss)]
                 Reg::DriveStrength => port.cfg_out().read().get_raw() >> 16,
-                #[cfg(mxs40sioss)]
+                #[cfg(any(mxs40sioss, mxs22ioss))]
                 Reg::DriveStrength0 => port.cfg_drive_ext0().read().get_raw(),
-                #[cfg(mxs40sioss)]
+                #[cfg(any(mxs40sioss, mxs22ioss))]
                 Reg::DriveStrength1 => port.cfg_drive_ext1().read().get_raw(),
 
                 Reg::IntrCfg => port.intr_cfg().read().get_raw(),
@@ -149,16 +149,16 @@ impl PortAccess for PortRegAccess {
                 Reg::Slew => port
                     .cfg_out()
                     .modify(|reg| reg.set_raw((reg.get_raw() & !0xFFFF) | (v & 0xFFFF))),
-                #[cfg(mxs40sioss)]
+                #[cfg(any(mxs40sioss, mxs22ioss))]
                 Reg::Slew => port.cfg_slew_ext().write_raw(v),
 
                 #[cfg(mxs40ioss)]
                 Reg::DriveStrength => port
                     .cfg_out()
                     .modify(|reg| reg.set_raw((reg.get_raw() & 0xFFFF) | (v << 16))),
-                #[cfg(mxs40sioss)]
+                #[cfg(any(mxs40sioss, mxs22ioss))]
                 Reg::DriveStrength0 => port.cfg_drive_ext0().write_raw(v),
-                #[cfg(mxs40sioss)]
+                #[cfg(any(mxs40sioss, mxs22ioss))]
                 Reg::DriveStrength1 => port.cfg_drive_ext1().write_raw(v),
 
                 Reg::IntrCfg => port.intr_cfg().write_raw(v),
@@ -222,9 +222,9 @@ impl<P: PortAccess> InitPortAccess<P> {
         #[cfg(mxs40ioss)]
         self.write_reg(Reg::DriveStrength);
 
-        #[cfg(mxs40sioss)]
+        #[cfg(any(mxs40sioss, mxs22ioss))]
         self.write_reg(Reg::DriveStrength0);
-        #[cfg(mxs40sioss)]
+        #[cfg(any(mxs40sioss, mxs22ioss))]
         self.write_reg(Reg::DriveStrength1);
 
         self.write_reg(Reg::IntrCfg);
@@ -302,8 +302,8 @@ const THRESHOLD: Field = field(Reg::CfgIn, 1);
 #[cfg(mxs40ioss)]
 const SLEW: Field = field(Reg::Slew, 1);
 
-// MXS40SIOSS: CFG_SLEW_EXT.SLEWx, a 3-bit field per pin at a 4-bit pitch.
-#[cfg(mxs40sioss)]
+// MXS40SIOSS/MXS22IOSS: CFG_SLEW_EXT.SLEWx, a 3-bit field per pin at a 4-bit pitch.
+#[cfg(any(mxs40sioss, mxs22ioss))]
 const SLEW: Field = Field {
     regs: [Reg::Slew],
     pitch: 4,
@@ -315,8 +315,8 @@ const SLEW: Field = Field {
 #[cfg(mxs40ioss)]
 const DRIVE_STRENGTH: Field = field(Reg::DriveStrength, 2);
 
-// MXS40SIOSS: CFG_DRIVE_EXT{0,1}.DRIVE_SEL_EXTx, a 5-bit field per pin at an 8-bit pitch.
-#[cfg(mxs40sioss)]
+// MXS40SIOSS/MXS22IOSS: CFG_DRIVE_EXT{0,1}.DRIVE_SEL_EXTx, a 5-bit field per pin at an 8-bit pitch.
+#[cfg(any(mxs40sioss, mxs22ioss))]
 const DRIVE_STRENGTH: Field<2> = Field {
     regs: [Reg::DriveStrength0, Reg::DriveStrength1],
     pitch: 8,
@@ -390,14 +390,22 @@ impl<P: PortAccess, AccessType> PinAccess<'_, P, AccessType> {
             #[cfg(mxs40ioss)]
             3 => DriveStrength::Eighth,
 
-            #[cfg(mxs40sioss)]
+            #[cfg(any(mxs40sioss, mxs22ioss))]
             0 => DriveStrength::_0,
-            #[cfg(mxs40sioss)]
+            #[cfg(any(mxs40sioss, mxs22ioss))]
             1 => DriveStrength::_1,
-            #[cfg(mxs40sioss)]
+            #[cfg(any(mxs40sioss, mxs22ioss))]
             2 => DriveStrength::_2,
-            #[cfg(mxs40sioss)]
+            #[cfg(any(mxs40sioss, mxs22ioss))]
             3 => DriveStrength::_3,
+            #[cfg(mxs22ioss)]
+            4 => DriveStrength::_4,
+            #[cfg(mxs22ioss)]
+            5 => DriveStrength::_5,
+            #[cfg(mxs22ioss)]
+            6 => DriveStrength::_6,
+            #[cfg(mxs22ioss)]
+            7 => DriveStrength::_7,
 
             _ => unreachable!("reserved GPIO drive strength"),
         }

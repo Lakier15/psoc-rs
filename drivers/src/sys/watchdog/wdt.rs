@@ -22,7 +22,7 @@ use crate::{
 ///
 /// The WDT has a free-running
 #[cfg_attr(mxs40srss, doc = "16-bit up-counter,")]
-#[cfg_attr(mxs40ssrss, doc = "32-bit up-counter,")]
+#[cfg_attr(any(mxs40ssrss, mxs22srss), doc = "32-bit up-counter,")]
 /// a configurable match value, and a configurable number of bits to compare. When the lowest N
 /// bits of the counter are equal to the match value, an interrupt is raised. If two interrupts are
 /// raised without being clearing by firmware the third interrupt generates a device reset.
@@ -36,7 +36,7 @@ cfg_select! {
         /// The type of the WDT counter.
         pub type Counter = u16;
     }
-    mxs40ssrss => {
+    any(mxs40ssrss, mxs22srss) => {
         /// The type of the WDT counter.
         pub type Counter = u32;
     },
@@ -91,11 +91,17 @@ pub struct UnlockedWdt<'a, Sec: Security = security::Default>(Wdt<Sec>, PhantomD
 /// Clock source for the WDT.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
-#[cfg(mxs40ssrss)]
+#[cfg(any(mxs40ssrss, mxs22srss))]
 pub enum ClockSource {
     /// Internal low-speed oscillator.
     Ilo = 0,
-    /// Backup domain clock source. Note that the backup domain is not protected by the WDT lock.
+    /// Precision internal low-speed oscillator.
+    ///
+    /// The PILO itself is not enabled by this driver; it must already be running.
+    #[cfg(mxs22srss)]
+    Pilo = 1,
+    /// Backup domain clock source (called `RTC` on MXS22 SRSS). Note that the backup domain is
+    /// not protected by the WDT lock.
     Backup = 2,
 }
 
@@ -106,7 +112,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     }
 
     /// Sets the WDT clock source.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub fn set_clock_source(&mut self, clock_source: ClockSource) {
         critical_section::with(|_cs| unsafe {
             regs::SRSS.wdt_ctl().modify(|r| {
@@ -123,13 +129,18 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     /// Panics if `WDT_CLK_SEL` holds a reserved value or selects a clock source not supported by
     /// this device (which the hardware documents as undefined behavior). This can only happen if
     /// other firmware wrote such a value.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub fn clock_source(&self) -> ClockSource {
         let sel = critical_section::with(|_cs| unsafe {
             regs::SRSS.wdt_ctl().read().wdt_clk_sel().get()
         });
         match sel {
             wdt_ctl::WdtClkSel::ILO => ClockSource::Ilo,
+            #[cfg(mxs22srss)]
+            wdt_ctl::WdtClkSel::PILO => ClockSource::Pilo,
+            #[cfg(mxs22srss)]
+            wdt_ctl::WdtClkSel::RTC => ClockSource::Backup,
+            #[cfg(mxs40ssrss)]
             wdt_ctl::WdtClkSel::BAK => ClockSource::Backup,
             _ => unreachable!("unsupported WDT clock source"),
         }
@@ -175,7 +186,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     /// The four LSBs are always included; values below 3 behave identically to a setting of 3.
     pub fn set_matched_bits(&mut self, msb: u8) {
         cfg_select! {
-            mxs40ssrss => {
+            any(mxs40ssrss, mxs22srss) => {
                 debug_assert!(msb <= 31, "msb must be at most 31");
                 unsafe {
                     regs::SRSS
@@ -199,7 +210,7 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     /// See [`set_matched_bits`][Self::set_matched_bits] for details.
     pub fn matched_bits(&self) -> u8 {
         cfg_select! {
-            mxs40ssrss => {
+            any(mxs40ssrss, mxs22srss) => {
                 unsafe { regs::SRSS.wdt_match2().read().ignore_bits_above().get() }
             }
             mxs40srss => {

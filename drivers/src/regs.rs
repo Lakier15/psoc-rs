@@ -26,3 +26,4 @@ die!(psoc6_01);
 die!(psoc6_02);
 die!(psoc6_03);
 die!(psoc6_04);
+die!(pse8x4);

@@ -1,0 +1,10 @@
+[package]
+name = "kit-pse84-ai"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+# This crate provides board.x (see build.rs). Only one crate in a build may do so.
+links = "psoc-board"
+
+[dependencies]
+psoc = { version = "0.1.0", path = "../../..", features = ["device-pse846gps2dbzc4a", "core-cm33_s", "embassy-time", "board-memory"] }

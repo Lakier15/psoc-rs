@@ -263,3 +263,5 @@ device-psc3p5fds2abq1 = ["psoc-drivers/die-psc3"]
 device-psc3p5fds2acq1 = ["psoc-drivers/die-psc3"]
 device-psc3p5fds2lgq1 = ["psoc-drivers/die-psc3"]
 device-psc3p5fds2lhq1 = ["psoc-drivers/die-psc3"]
+
+device-pse846gps2dbzc4a = ["psoc-drivers/die-pse8x4"]

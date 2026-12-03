@@ -25,6 +25,7 @@ psoc-pac-psoc6_01   = { version = "0.1.0", path = "../pacs/psoc6_01",   features
 psoc-pac-psoc6_02   = { version = "0.1.0", path = "../pacs/psoc6_02",   features = ["all", "rt"], optional = true }
 psoc-pac-psoc6_03   = { version = "0.1.0", path = "../pacs/psoc6_03",   features = ["all", "rt"], optional = true }
 psoc-pac-psoc6_04   = { version = "0.1.0", path = "../pacs/psoc6_04",   features = ["all", "rt"], optional = true }
+psoc-pac-pse8x4     = { version = "0.1.0", path = "../pacs/pse8x4",     features = ["all", "rt"], optional = true }
 defmt = { version = "1.2.0", optional = true }
 embedded-hal-async = "1.0.0"
 
@@ -43,6 +44,7 @@ die-psoc6_01   = ["psoc-pac-psoc6_01"]
 die-psoc6_02   = ["psoc-pac-psoc6_02"]
 die-psoc6_03   = ["psoc-pac-psoc6_03"]
 die-psoc6_04   = ["psoc-pac-psoc6_04"]
+die-pse8x4     = ["psoc-pac-pse8x4"]
 
 core-cm0 = []
 core-cm4 = []

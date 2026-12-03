@@ -24,6 +24,9 @@ cfg_select! {
     feature = "kit-psc3m5-evk" => {
         use kit_psc3m5_evk as bsp;
     },
+    feature = "kit-pse84-ai" => {
+        use kit_pse84_ai as bsp;
+    },
     _ => error!{"No BSP configured"}
 }
 

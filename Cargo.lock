@@ -300,6 +300,7 @@ dependencies = [
  "psoc-devices",
  "psoc-macros",
  "psoc-pac-psc3",
+ "psoc-pac-pse8x4",
  "psoc-pac-psoc6_01",
  "psoc-pac-psoc6_02",
  "psoc-pac-psoc6_03",

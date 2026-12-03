@@ -13,7 +13,7 @@
 
 use core::{marker::PhantomData, ops::Deref};
 
-#[cfg(mxs40ssrss)]
+#[cfg(any(mxs40ssrss, mxs22srss))]
 use crate::regs::srss::mcwdt_struct::mcwdt_config::{WdtLowerMode0, WdtLowerMode1};
 use crate::{
     regs::{
@@ -37,14 +37,14 @@ use crate::{
 /// can only generate an interrupt.
 ///
 #[cfg_attr(
-    mxs40ssrss,
+    any(mxs40ssrss, mxs22srss),
     doc = "The 16-bit sub-counters additionally support a configurable lower limit; servicing"
 )]
 #[cfg_attr(
-    mxs40ssrss,
+    any(mxs40ssrss, mxs22srss),
     doc = "the watchdog before the counter reaches the lower limit can raise an interrupt or"
 )]
-#[cfg_attr(mxs40ssrss, doc = "reset the device.")]
+#[cfg_attr(any(mxs40ssrss, mxs22srss), doc = "reset the device.")]
 ///
 /// `N` selects which MCWDT instance is driven.
 #[non_exhaustive]
@@ -78,7 +78,7 @@ impl<const N: u8, Sec: Security> MultiWdt<N, Sec> {
     #[inline(always)]
     fn regs(&self) -> McwdtStruct {
         cfg_select! {
-            not(mcwdt1) => {
+            not(any(mcwdt1, mxs22srss)) => {
                 let _ = N;
                 regs::SRSS.mcwdt_struct().with_security(self.0)
             }
@@ -146,7 +146,7 @@ impl<const N: u8, Sec: Security> MultiWdt<N, Sec> {
     ///
     /// Servicing the watchdog before a sub-counter reaches its lower limit triggers the action
     /// configured in [`Config::lower_mode_16bit_0`]/[`Config::lower_mode_16bit_1`].
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub fn lower_limits(&self) -> (u16, u16) {
         self.erased().lower_limits()
     }
@@ -233,7 +233,7 @@ impl<'a, const N: u8> UnlockedMultiWdt<'a, N> {
     /// Sets the lower limits for the two 16-bit sub-counters.
     ///
     /// See [`MultiWdt::lower_limits`] for details.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub fn set_lower_limits(&mut self, counter0: u16, counter1: u16) {
         self.erased().set_lower_limits(counter0, counter1)
     }
@@ -374,21 +374,21 @@ pub struct Config {
     pub interrupt_bit_32bit: Option<u8>,
     /// Action taken when the watchdog is serviced before the first 16-bit sub-counter reaches
     /// its lower limit.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub lower_mode_16bit_0: LowerMatchAction,
     /// When [`cascade_0_1`][Self::cascade_0_1] is not [`CascadeMode::Independent`], only consider
     /// the cascade match condition satisfied when sub-counters 0 and 1 match simultaneously,
     /// instead of just sub-counter 1.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub require_double_match_0_1: bool,
     /// Action taken when the watchdog is serviced before the second 16-bit sub-counter reaches
     /// its lower limit.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub lower_mode_16bit_1: LowerMatchAction,
     /// When [`cascade_1_2`][Self::cascade_1_2] is not [`CascadeMode::Independent`], only consider
     /// the cascade match condition satisfied when sub-counters 1 and 2 match simultaneously,
     /// instead of just sub-counter 2.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub require_double_match_1_2: bool,
 }
 
@@ -409,7 +409,7 @@ pub enum MatchAction {
 
 /// Action taken by a 16-bit MCWDT sub-counter when the watchdog is serviced before its lower
 /// limit is reached.
-#[cfg(mxs40ssrss)]
+#[cfg(any(mxs40ssrss, mxs22srss))]
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum LowerMatchAction {
@@ -431,18 +431,21 @@ pub enum CascadeMode {
     /// Increment the successor when the current sub-counter matches.
     CarryOnMatch,
     /// Increment the successor when the current sub-counter rolls over.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     CarryOnRollover,
 }
 
 impl CascadeMode {
     #[inline(always)]
-    fn from_bits(cascade: bool, #[cfg(mxs40ssrss)] carry_on_rollover: bool) -> Self {
+    fn from_bits(
+        cascade: bool,
+        #[cfg(any(mxs40ssrss, mxs22srss))] carry_on_rollover: bool,
+    ) -> Self {
         if !cascade {
             return Self::Independent;
         }
         cfg_select! {
-            mxs40ssrss => {
+            any(mxs40ssrss, mxs22srss) => {
                 if carry_on_rollover {
                     Self::CarryOnRollover
                 } else {
@@ -459,7 +462,7 @@ impl CascadeMode {
         match self {
             Self::Independent => (false, false),
             Self::CarryOnMatch => (true, false),
-            #[cfg(mxs40ssrss)]
+            #[cfg(any(mxs40ssrss, mxs22srss))]
             Self::CarryOnRollover => (true, true),
         }
     }
@@ -583,7 +586,7 @@ impl<'a> AnyMultiWdt<'a> {
             },
             cascade_0_1: CascadeMode::from_bits(
                 v.wdt_cascade0_1().get(),
-                #[cfg(mxs40ssrss)]
+                #[cfg(any(mxs40ssrss, mxs22srss))]
                 v.wdt_carry0_1().get(),
             ),
             clear_on_match_0: v.wdt_clear0().get(),
@@ -596,28 +599,28 @@ impl<'a> AnyMultiWdt<'a> {
             },
             cascade_1_2: CascadeMode::from_bits(
                 v.wdt_cascade1_2().get(),
-                #[cfg(mxs40ssrss)]
+                #[cfg(any(mxs40ssrss, mxs22srss))]
                 v.wdt_carry1_2().get(),
             ),
             clear_on_match_1: v.wdt_clear1().get(),
             interrupt_bit_32bit: (v.wdt_mode2().get().0 != 0).then(|| v.wdt_bits2().get()),
-            #[cfg(mxs40ssrss)]
+            #[cfg(any(mxs40ssrss, mxs22srss))]
             lower_mode_16bit_0: match v.wdt_lower_mode0().get() {
                 WdtLowerMode0::NOTHING => LowerMatchAction::None,
                 WdtLowerMode0::INT => LowerMatchAction::Interrupt,
                 WdtLowerMode0::RESET => LowerMatchAction::Reset,
                 _ => unreachable!("reserved MCWDT lower-limit action"),
             },
-            #[cfg(mxs40ssrss)]
+            #[cfg(any(mxs40ssrss, mxs22srss))]
             require_double_match_0_1: v.wdt_match0_1().get(),
-            #[cfg(mxs40ssrss)]
+            #[cfg(any(mxs40ssrss, mxs22srss))]
             lower_mode_16bit_1: match v.wdt_lower_mode1().get() {
                 WdtLowerMode1::NOTHING => LowerMatchAction::None,
                 WdtLowerMode1::INT => LowerMatchAction::Interrupt,
                 WdtLowerMode1::RESET => LowerMatchAction::Reset,
                 _ => unreachable!("reserved MCWDT lower-limit action"),
             },
-            #[cfg(mxs40ssrss)]
+            #[cfg(any(mxs40ssrss, mxs22srss))]
             require_double_match_1_2: v.wdt_match1_2().get(),
         }
     }
@@ -626,7 +629,7 @@ impl<'a> AnyMultiWdt<'a> {
     ///
     /// Servicing the watchdog before a sub-counter reaches its lower limit triggers the action
     /// configured in [`Config::lower_mode_16bit_0`]/[`Config::lower_mode_16bit_1`].
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub fn lower_limits(&self) -> (u16, u16) {
         let v = unsafe { self.regs.mcwdt_lower_limit().read() };
         (v.wdt_lower_limit0().get(), v.wdt_lower_limit1().get())
@@ -751,7 +754,7 @@ impl<'a> AnyUnlockedMultiWdt<'a> {
                     .wdt_bits2()
                     .set(bits_32bit);
                 cfg_select! {
-                    mxs40ssrss => {
+                    any(mxs40ssrss, mxs22srss) => {
                         r.wdt_carry0_1()
                             .set(carry_0_1)
                             .wdt_match0_1()
@@ -806,7 +809,7 @@ impl<'a> AnyUnlockedMultiWdt<'a> {
     /// Sets the lower limits for the two 16-bit sub-counters.
     ///
     /// See [`AnyMultiWdt::lower_limits`] for details.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     pub fn set_lower_limits(&mut self, counter0: u16, counter1: u16) {
         unsafe {
             self.regs.mcwdt_lower_limit().init(|r| {

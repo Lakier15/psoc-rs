@@ -47,6 +47,7 @@ dependencies = [
  "embedded-hal-async",
  "futures",
  "kit-psc3m5-evk",
+ "kit-pse84-ai",
  "panic-probe",
  "psoc",
 ]
@@ -445,6 +446,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kit-pse84-ai"
+version = "0.1.0"
+dependencies = [
+ "psoc",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -619,6 +627,7 @@ dependencies = [
  "psoc-devices",
  "psoc-macros",
  "psoc-pac-psc3",
+ "psoc-pac-pse8x4",
  "psoc-pac-psoc6_02",
  "psoc-utils",
 ]
@@ -635,6 +644,14 @@ dependencies = [
 
 [[package]]
 name = "psoc-pac-psc3"
+version = "0.1.0"
+dependencies = [
+ "cortex-m",
+ "cortex-m-rt",
+]
+
+[[package]]
+name = "psoc-pac-pse8x4"
 version = "0.1.0"
 dependencies = [
  "cortex-m",

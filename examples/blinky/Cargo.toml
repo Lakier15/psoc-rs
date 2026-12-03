@@ -14,6 +14,7 @@ psoc = { version = "0.1.2", path = "../.." }
 cy8ckit-062s2-43012 = { path = "../bsps/cy8ckit-062s2-43012", optional = true }
 cy8cproto-062-4343w = { path = "../bsps/cy8cproto-062-4343w", optional = true }
 kit-psc3m5-evk      = { path = "../bsps/kit-psc3m5-evk", optional = true }
+kit-pse84-ai        = { path = "../bsps/kit-pse84-ai", optional = true }
 
 cortex-m = "0.7.10"
 cortex-m-rt = "0.7.7"

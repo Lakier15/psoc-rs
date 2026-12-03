@@ -153,7 +153,7 @@ pub mod mode {
                 hsiom!(Tdi, cpuss.swj_swdoe_tdi, PullUp::<true>, "JTAG Tdi pin");
                 hsiom!(SwoTdo, cpuss.swj_swo_tdo, Strong::<false>, "SWD/JTAG SWO/Tdo pin");
             },
-            mxs40sioss => {
+            any(mxs40sioss, mxs22ioss) => {
                 hsiom!(SwclkTck, debug600.clk_swj_swclk_tclk, PullDown::<true>, "SWD/JTAG clock pin");
                 hsiom!(SwdioTms, debug600.swj_swdio_tms, PullUp::<true>, "SWD/JTAG SWDIO/Tms pin");
                 hsiom!(Tdi, debug600.swj_swdoe_tdi, PullUp::<true>, "JTAG Tdi pin");
@@ -395,6 +395,45 @@ impl DriveStrength {
 
     /// 1/4 drive strength.
     pub const Quarter: DriveStrength = DriveStrength::_3;
+}
+
+/// Drive strength of a digital output pin.
+#[cfg(mxs22ioss)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum DriveStrength {
+    /// 1mA/2mA (normal/high-speed I/O ports)
+    _0 = 0,
+    /// 2mA/4mA (normal/high-speed I/O ports)
+    _1,
+    /// 3mA/6mA (normal/high-speed I/O ports)
+    _2,
+    /// 4mA/8mA (normal/high-speed I/O ports)
+    _3,
+    /// 5mA/10mA (normal/high-speed I/O ports)
+    _4,
+    /// 6mA/12mA (normal/high-speed I/O ports)
+    _5,
+    /// 7mA/14mA (normal/high-speed I/O ports)
+    _6,
+    /// 8mA/16mA (normal/high-speed I/O ports)
+    _7,
+}
+
+#[cfg(mxs22ioss)]
+#[allow(non_upper_case_globals)]
+impl DriveStrength {
+    /// Full drive strength.
+    pub const Full: DriveStrength = DriveStrength::_7;
+
+    /// 1/2 drive strength.
+    pub const Half: DriveStrength = DriveStrength::_3;
+
+    /// 1/4 drive strength.
+    pub const Quarter: DriveStrength = DriveStrength::_1;
+
+    /// 1/8 drive strength.
+    pub const Eighth: DriveStrength = DriveStrength::_0;
 }
 
 impl Default for PinConfig {

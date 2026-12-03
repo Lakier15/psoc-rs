@@ -147,6 +147,72 @@ impl SysClock {
             )*};
         }
 
+        // MXS22: before touching anything, move the CPU onto a fail-safe clock, like the PDL's
+        // generated `init_cycfg_clocks` does: point the first path without a DPLL at the IHO and
+        // source the CPU's HF root from it. The die's `clock_path_failsafe` feature names that
+        // path (the PDL's `CY_SRSS_NUM_PLL`); it must never be a DPLL path, since the boot flow
+        // may have left the DPLLs running, and reprogramming their inputs while the CPU runs from
+        // them could glitch the CPU clock.
+        #[cfg(mxs22srss)]
+        const FAILSAFE_PATH: usize = cfg_select! {
+            clock_path_failsafe = "0" => { 0 }
+            clock_path_failsafe = "1" => { 1 }
+            clock_path_failsafe = "2" => { 2 }
+            clock_path_failsafe = "3" => { 3 }
+            clock_path_failsafe = "4" => { 4 }
+            clock_path_failsafe = "5" => { 5 }
+            clock_path_failsafe = "6" => { 6 }
+            clock_path_failsafe = "7" => { 7 }
+            clock_path_failsafe = "8" => { 8 }
+            clock_path_failsafe = "9" => { 9 }
+            clock_path_failsafe = "10" => { 10 }
+            clock_path_failsafe = "11" => { 11 }
+            clock_path_failsafe = "12" => { 12 }
+            clock_path_failsafe = "13" => { 13 }
+            clock_path_failsafe = "14" => { 14 }
+            clock_path_failsafe = "15" => { 15 }
+            _ => { compile_error!("mxs22srss requires the die feature `clock_path_failsafe`") }
+        };
+        #[cfg(mxs22srss)]
+        unsafe {
+            regs::SRSS.clk_path_select()[FAILSAFE_PATH]
+                .init(|r| r.path_mux().set(ClockSource::Iho.value().0));
+            // Changing ROOT_MUX and ROOT_DIV in one write can over/undershoot. Switch the mux
+            // while the old divider (>= 1) still applies, then drop the divider to /1, so the
+            // CPU clock never exceeds max(old, fail-safe) frequency.
+            regs::SRSS.clk_root_select()[CLOCK_HF_CPU]
+                .modify(|r| r.root_mux().set((FAILSAFE_PATH as u8).into()));
+            regs::SRSS.clk_root_select()[CLOCK_HF_CPU].modify(|r| r.root_div().set(0.into()));
+
+            // Like the PDL's `init_cycfg_clocks`, bypass and disable every DPLL the boot flow may
+            // have left enabled before any path is re-sourced below. Other HF roots (e.g. HF1,
+            // which clocks SMIF0 and thus XIP) may still run from a DPLL path, and changing a
+            // running DPLL's reference would make it lose lock under them. BYPASS_SEL is
+            // glitch-free; the PLL must keep running for a few cycles after switching it.
+            use regs::srss::{clk_dpll_hp, clk_dpll_lp};
+            for dpll in regs::SRSS.clk_dpll_lp().iter() {
+                if dpll.config().read().enable().get() {
+                    dpll.config().modify(|r| {
+                        r.bypass_sel()
+                            .set(clk_dpll_lp::config::BypassSel::PLL_BYPASS)
+                    });
+                    // 2 us at the 50 MHz fail-safe IHO clock. HF0's recorded frequency is stale
+                    // here, so `delay_microseconds` cannot be used.
+                    crate::sys::delay_cycles(100);
+                    dpll.config().modify(|r| r.enable().set(false));
+                }
+            }
+            let dpll = regs::SRSS.clk_dpll_hp();
+            if dpll.config().read().enable().get() {
+                dpll.config().modify(|r| {
+                    r.bypass_sel()
+                        .set(clk_dpll_hp::config::BypassSel::PLL_BYPASS)
+                });
+                crate::sys::delay_cycles(100);
+                dpll.config().modify(|r| r.enable().set(false));
+            }
+        }
+
         // Set worst-case wait states.
         #[cfg(mxs40srss)]
         self.set_wait_states(u32::MAX, false);
@@ -175,7 +241,13 @@ impl SysClock {
         // Configure each clock path to use the correct source.
         macro_rules! set_path {
             ($path:ident, $n:literal) => {
-                if Some(config.$path.source) != old.map(|c| c.$path.source) {
+                // MXS22: HF0 still runs from the fail-safe path, so it is re-sourced only after
+                // HF0 has moved to its final source (below), like the PDL's `init_cycfg_clocks`.
+                #[cfg(mxs22srss)]
+                let skip = $n == FAILSAFE_PATH;
+                #[cfg(not(mxs22srss))]
+                let skip = false;
+                if !skip && Some(config.$path.source) != old.map(|c| c.$path.source) {
                     self.clock_path::<$n>().set_source(config.$path.source);
                 }
             };
@@ -185,7 +257,13 @@ impl SysClock {
         // Configure each clock root to use the correct path.
         macro_rules! set_hf_root {
             ($hf:ident, 0) => {
-                if Some(config.$hf) != old.map(|c| c.$hf) {
+                #[cfg(not(mxs22srss))]
+                let old_hf = old.map(|c| c.$hf);
+                // MXS22: the fail-safe step moved HF0 onto the fail-safe path, so `old` no longer
+                // describes the hardware; always re-apply it (this also restores its frequency).
+                #[cfg(mxs22srss)]
+                let old_hf = None;
+                if Some(config.$hf) != old_hf {
                     self.clock_hf::<0>().configure(Some(&config.$hf));
                 }
             };
@@ -197,6 +275,22 @@ impl SysClock {
         }
         for_each!("clock_hf", set_hf_root);
 
+        // MXS22: now that HF0 has its final source, give the fail-safe path its final source.
+        // The fail-safe step overwrote it, so `old` no longer describes the hardware; always
+        // re-apply it. HF roots configured on this path were switched onto it above while it
+        // still carried the IHO; they (and their recorded frequencies, which come from their
+        // configs) reflect the final source from here on.
+        #[cfg(mxs22srss)]
+        macro_rules! set_failsafe_path {
+            ($path:ident, $n:literal) => {
+                if $n == FAILSAFE_PATH {
+                    self.clock_path::<$n>().set_source(config.$path.source);
+                }
+            };
+        }
+        #[cfg(mxs22srss)]
+        for_each!("clock_path", set_failsafe_path);
+
         // Set actual wait states.
         #[cfg(mxs40srss)]
         self.set_wait_states(current_cpu_frequency(), config.is_ulp);
@@ -204,9 +298,14 @@ impl SysClock {
         // Enable any multipliers that need to be enabled.
         macro_rules! configure_multiplier {
             ($path:ident, $n:literal) => {
+                #[cfg(not(mxs22srss))]
+                let old_multiplier = old.and_then(|c| c.$path.multiplier_config.as_ref());
+                // MXS22: the fail-safe step disabled every DPLL, so `old` no longer describes the
+                // hardware; always re-apply.
+                #[cfg(mxs22srss)]
+                let old_multiplier = None;
                 if config.$path.multiplier_config.as_ref().is_some()
-                    && config.$path.multiplier_config.as_ref()
-                        != old.and_then(|c| c.$path.multiplier_config.as_ref())
+                    && config.$path.multiplier_config.as_ref() != old_multiplier
                 {
                     self.clock_path::<$n>()
                         .multiplier()
@@ -490,6 +589,39 @@ impl ClockConfig {
             clock_lf: ClockLfIn::Ilo,
         }}
 
+        die = "pse8x4" => { Self {
+            // TODO: Runs everything from the 50 MHz IHO without multipliers, since the MXS22 DPLL
+            //       drivers are not implemented yet. HF roots are sourced from path 3, the first path
+            //       without a DPLL (paths 0-2 have DPLLs that the boot flow may have left enabled, and
+            //       this driver cannot bypass them yet). All HF roots are enabled so that nothing that
+            //       the boot flow or debugger relies on is switched off.
+            ilo: Some(IloConfig {
+                backup_domain: false,
+            }),
+            wco: None,
+            clock_path_0: ClockPathConfig { source: ClockSource::Iho, multiplier_config: None },
+            clock_path_1: ClockPathConfig { source: ClockSource::Iho, multiplier_config: None },
+            clock_path_2: ClockPathConfig { source: ClockSource::Iho, multiplier_config: None },
+            clock_path_3: ClockPathConfig { source: ClockSource::Iho, multiplier_config: None },
+            clock_path_4: ClockPathConfig { source: ClockSource::Iho, multiplier_config: None },
+            clock_path_5: ClockPathConfig { source: ClockSource::Iho, multiplier_config: None },
+            clock_hf_0: Self::PSE8X4_HF_IHO,
+            clock_hf_1: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_2: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_3: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_4: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_5: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_6: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_7: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_8: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_9: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_10: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_11: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_12: Some(Self::PSE8X4_HF_IHO),
+            clock_hf_13: Some(Self::PSE8X4_HF_IHO),
+            clock_lf: ClockLfIn::Ilo,
+        }}
+
         any(die = "psoc6_01", die = "psoc6_02", die = "psoc6_03", die = "psoc6_04") => { Self {
             ilo: Some(IloConfig {
                 backup_domain: false,
@@ -535,6 +667,16 @@ impl ClockConfig {
     };
 }
 
+#[cfg(die = "pse8x4")]
+impl ClockConfig {
+    /// An HF root sourced from clock path 3 (IHO, 50 MHz, no DPLL) without division.
+    const PSE8X4_HF_IHO: ClockHfConfig = ClockHfConfig {
+        source_path: ClockHfIn::ClockPath3,
+        divider: 1,
+        frequency: 50_000_000,
+    };
+}
+
 impl Default for ClockConfig {
     fn default() -> Self {
         Self::DEFAULT
@@ -545,13 +687,14 @@ impl Default for ClockConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClockSource {
     /// Internal main oscillator.
+    #[cfg(imo)]
     Imo,
     /// External clock signal on EXTCLK pin.
     ExtClk,
     /// External crystal oscillator.
     Eco,
     /// Internal high-frequency oscillator.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     Iho,
     /// Internal low-frequency oscillator.
     ///
@@ -564,8 +707,10 @@ pub enum ClockSource {
 }
 impl ClockSource {
     /// Returns (PATH_SELECT, DSI_SELECT) values for this clock source.
+    #[cfg(any(mxs40srss, mxs40ssrss))]
     fn value(&self) -> (PathMux, Option<DsiMux>) {
         match self {
+            #[cfg(imo)]
             ClockSource::Imo => (PathMux::IMO, None),
             ClockSource::ExtClk => (PathMux::EXTCLK, None),
             ClockSource::Eco => (PathMux::ECO, None),
@@ -574,6 +719,24 @@ impl ClockSource {
 
             ClockSource::Ilo => (PathMux::DSI_MUX, Some(DsiMux::ILO)),
             ClockSource::Wco => (PathMux::DSI_MUX, Some(DsiMux::WCO)),
+        }
+    }
+
+    /// Returns (PATH_SELECT, DSI_SELECT) values for this clock source.
+    ///
+    /// The MXS22 SVD names the path mux values generically (`HFSRC_n`); the mapping below is from
+    /// `cy_en_clkpath_in_sources_t` in the PDL (`CY_IP_MXS22SRSS`).
+    #[cfg(mxs22srss)]
+    fn value(&self) -> (PathMux, Option<DsiMux>) {
+        match self {
+            ClockSource::Iho => (PathMux::HFSRC_0, None),
+            ClockSource::ExtClk => (PathMux::HFSRC_1, None),
+            ClockSource::Eco => (PathMux::HFSRC_2, None),
+            #[cfg(imo)]
+            ClockSource::Imo => (PathMux::HFSRC_3, None),
+
+            ClockSource::Ilo => (PathMux::HFSRC_7, Some(DsiMux::ILO)),
+            ClockSource::Wco => (PathMux::HFSRC_7, Some(DsiMux::WCO)),
         }
     }
 }
@@ -679,6 +842,21 @@ pub enum ClockHfIn {
     /// Source directly from the internal main oscillator.
     #[cfg(mxs40ssrss)]
     Imo,
+
+    /// Source directly from the internal high-frequency oscillator.
+    #[cfg(mxs22srss)]
+    Iho,
+}
+
+impl ClockHfIn {
+    /// Whether this input bypasses the root mux via `CLK_DIRECT_SELECT`.
+    #[cfg(any(mxs40ssrss, mxs22srss))]
+    fn is_direct(&self) -> bool {
+        cfg_select! {
+            mxs40ssrss => { *self == ClockHfIn::Imo }
+            mxs22srss => { *self == ClockHfIn::Iho }
+        }
+    }
 }
 
 /// The configuration of a high-frequency clock.
@@ -714,7 +892,7 @@ impl<const N: usize> ClockHf<N> {
         - `divider` is the divider to apply to the selected clock path, and must be one of 1, 2, 4, or 8."
     )]
     #[cfg_attr(
-        mxs40ssrss,
+        any(mxs40ssrss, mxs22srss),
         doc = "Configures this high-frequency clock root.\n\n\
         - `source_path` is the clock path to source from, or `None` to disable the clock.\n\
         - `divider` is the divider to apply to the selected clock path, and must be in the range 1-16.
@@ -731,8 +909,8 @@ impl<const N: usize> ClockHf<N> {
                 value = value.enable().set(true);
 
                 value = value.root_mux().set(
-                    #[cfg(mxs40ssrss)]
-                    if config.source_path == ClockHfIn::Imo {
+                    #[cfg(any(mxs40ssrss, mxs22srss))]
+                    if config.source_path.is_direct() {
                         0
                     } else {
                         config.source_path as u8
@@ -742,7 +920,7 @@ impl<const N: usize> ClockHf<N> {
                     (config.source_path as u8).into(),
                 );
                 cfg_select! {
-                    mxs40srss => {
+                    any(mxs40srss, mxs22srss) => {
                         value = value.root_div().set(Self::validate_divider(config.divider));
                     }
                     mxs40ssrss => {
@@ -755,17 +933,44 @@ impl<const N: usize> ClockHf<N> {
 
         unsafe {
             #[cfg(mxs40ssrss)]
-            if config.is_some_and(|c| c.source_path == ClockHfIn::Imo) {
+            if config.is_some_and(|c| c.source_path.is_direct()) {
                 regs::SRSS.clk_direct_select()[N].init(|r| {
                     r.direct_mux()
                         .set(regs::srss::clk_direct_select::DirectMux::IMO)
                 });
             }
 
+            // MXS22: changing ROOT_MUX and ROOT_DIV in one write can over/undershoot, and ROOT_DIV
+            // must be set before ROOT_MUX changes. ROOT_DIV sits after DIRECT_MUX, so it applies to
+            // the direct IHO path too. Apply the larger of the old and new dividers first, then
+            // switch DIRECT_MUX/ROOT_MUX, and only then drop to the final divider, so the output
+            // never exceeds max(old, new) frequency.
+            #[cfg(mxs22srss)]
+            if let Some(config) = config {
+                use regs::srss::clk_direct_select::DirectMux;
+                let reg = &regs::SRSS.clk_root_select()[N];
+                let div = reg.read().root_div().get().max(value.root_div().get());
+                reg.modify(|r| r.root_div().set(div));
+                let direct = if config.source_path.is_direct() {
+                    DirectMux::IHO
+                } else {
+                    reg.modify(|r| r.root_mux().set(value.root_mux().get()));
+                    DirectMux::ROOT_MUX
+                };
+                regs::SRSS.clk_direct_select()[N].init(|r| r.direct_mux().set(direct));
+            }
+
             regs::SRSS.clk_root_select()[N].write(value);
 
             #[cfg(mxs40ssrss)]
-            if config.is_none_or(|c| c.source_path != ClockHfIn::Imo) {
+            if config.is_none_or(|c| !c.source_path.is_direct()) {
+                regs::SRSS.clk_direct_select()[N].init(|r| {
+                    r.direct_mux()
+                        .set(regs::srss::clk_direct_select::DirectMux::ROOT_MUX)
+                });
+            }
+            #[cfg(mxs22srss)]
+            if config.is_none() {
                 regs::SRSS.clk_direct_select()[N].init(|r| {
                     r.direct_mux()
                         .set(regs::srss::clk_direct_select::DirectMux::ROOT_MUX)
@@ -801,6 +1006,12 @@ impl<const N: usize> ClockHf<N> {
 
     #[cfg(mxs40ssrss)]
     fn validate_divider(divider: u8) -> regs::srss::clk_root_select::RootDivInt {
+        debug_assert!(matches!(divider, 1..=16));
+        (divider - 1).into()
+    }
+
+    #[cfg(mxs22srss)]
+    fn validate_divider(divider: u8) -> regs::srss::clk_root_select::RootDiv {
         debug_assert!(matches!(divider, 1..=16));
         (divider - 1).into()
     }
@@ -911,9 +1122,14 @@ pub enum ClockLfIn {
     Ilo,
     /// Watch crystal oscillator.
     Wco,
+    /// Precision internal low-frequency oscillator.
+    ///
+    /// The PILO itself is not enabled by this driver; it must already be running.
+    #[cfg(mxs22srss)]
+    Pilo,
     /// External crystal oscillator, with a prescaler.
     /// Does not run in deep sleep or hibernate modes.
-    #[cfg(mxs40ssrss)]
+    #[cfg(any(mxs40ssrss, mxs22srss))]
     Eco {
         /// The integer value of the prescaler. Must be in the range 1-1024.
         integer_divider: u16,
@@ -938,7 +1154,7 @@ impl ClockLf<'_> {
         use regs::srss::clk_select::LfclkSel;
         use regs::srss::wdt_ctl::WdtLock;
         unsafe {
-            #[cfg(mxs40ssrss)]
+            #[cfg(any(mxs40ssrss, mxs22srss))]
             if let ClockLfIn::Eco {
                 integer_divider,
                 fractional_divider,
@@ -951,19 +1167,42 @@ impl ClockLf<'_> {
                         .eco_frac_div()
                         .set(fractional_divider)
                 });
-                regs::SRSS
-                    .clk_eco_config()
-                    .modify(|r| r.eco_div_enable().set(true));
+                cfg_select! {
+                    mxs40ssrss => {
+                        regs::SRSS
+                            .clk_eco_config()
+                            .modify(|r| r.eco_div_enable().set(true));
+                    }
+                    mxs22srss => {
+                        regs::SRSS
+                            .clk_eco()
+                            .config()
+                            .modify(|r| r.eco_div_enable().set(true));
+                    }
+                }
                 while !regs::SRSS.clk_eco_prescale().read().eco_div_enabled().get() {}
             } else {
-                regs::SRSS
-                    .clk_eco_config()
-                    .modify(|r| r.eco_div_enable().set(false));
+                cfg_select! {
+                    mxs40ssrss => {
+                        regs::SRSS
+                            .clk_eco_config()
+                            .modify(|r| r.eco_div_enable().set(false));
+                    }
+                    mxs22srss => {
+                        // MXS22 has separate enable/disable trigger bits.
+                        regs::SRSS
+                            .clk_eco()
+                            .config()
+                            .modify(|r| r.eco_div_enable().set(false).eco_div_disable().set(true));
+                    }
+                }
             }
             let source = match source {
                 ClockLfIn::Ilo => LfclkSel::ILO,
                 ClockLfIn::Wco => LfclkSel::WCO,
-                #[cfg(mxs40ssrss)]
+                #[cfg(mxs22srss)]
+                ClockLfIn::Pilo => LfclkSel::PILO,
+                #[cfg(any(mxs40ssrss, mxs22srss))]
                 ClockLfIn::Eco { .. } => LfclkSel::ECO_PRESCALER,
             };
 
@@ -998,7 +1237,9 @@ impl ClockLf<'_> {
             match regs::SRSS.clk_select().read().lfclk_sel().get() {
                 LfclkSel::ILO => ClockLfIn::Ilo,
                 LfclkSel::WCO => ClockLfIn::Wco,
-                #[cfg(mxs40ssrss)]
+                #[cfg(mxs22srss)]
+                LfclkSel::PILO => ClockLfIn::Pilo,
+                #[cfg(any(mxs40ssrss, mxs22srss))]
                 LfclkSel::ECO_PRESCALER => {
                     let prescale = regs::SRSS.clk_eco_prescale().read();
                     ClockLfIn::Eco {
@@ -1024,6 +1265,8 @@ pub struct Ilo<'a>(PhantomData<&'a mut ()>);
 pub struct IloConfig {
     /// Whether the ILO is powered by the backup domain, which allows it to continue running in
     /// hibernate mode and during resets.
+    ///
+    /// Ignored on MXS22 SRSS, which has no ILO backup-domain control.
     pub backup_domain: bool,
 }
 
@@ -1057,10 +1300,11 @@ impl Ilo<'_> {
                     .write(wdt_ctl.wdt_lock().set(WdtLock::CLR_1));
 
                 regs::SRSS.clk_ilo_config().init(|r| {
-                    r.enable()
-                        .set(config.is_some())
-                        .ilo_backup()
-                        .set(config.is_some_and(|c| c.backup_domain))
+                    let r = r.enable().set(config.is_some());
+                    cfg_select! {
+                        mxs22srss => { r }
+                        _ => { r.ilo_backup().set(config.is_some_and(|c| c.backup_domain)) }
+                    }
                 });
 
                 if wdt_ctl.wdt_lock().get() != WdtLock::new(0) {
@@ -1105,12 +1349,24 @@ impl Wco<'_> {
     /// If `config` is `None`, the WCO is disabled.
     pub fn configure(&mut self, config: Option<&WcoConfig>) {
         unsafe {
-            regs::BACKUP.ctl().modify(|r| {
-                r.wco_en()
-                    .set(config.is_some())
-                    .wco_bypass()
-                    .set(config.is_some_and(|c| c.bypass))
-            });
+            cfg_select! {
+                mxs22srss => {
+                    regs::SRSS.clk_wco_config().modify(|r| {
+                        r.wco_en()
+                            .set(config.is_some())
+                            .wco_bypass()
+                            .set(config.is_some_and(|c| c.bypass))
+                    });
+                }
+                _ => {
+                    regs::BACKUP.ctl().modify(|r| {
+                        r.wco_en()
+                            .set(config.is_some())
+                            .wco_bypass()
+                            .set(config.is_some_and(|c| c.bypass))
+                    });
+                }
+            }
 
             // Wait for the WCO to be enabled.
             if config.is_some() {
@@ -1119,6 +1375,9 @@ impl Wco<'_> {
 
                 #[cfg(mxs40srss)]
                 while !regs::BACKUP.status().read().wco_ok().get() {}
+
+                #[cfg(mxs22srss)]
+                while !regs::SRSS.clk_wco_status().read().wco_ok().get() {}
             }
         }
     }
