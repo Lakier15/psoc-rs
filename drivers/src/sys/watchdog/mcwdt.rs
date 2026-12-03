@@ -566,38 +566,59 @@ impl<'a> AnyMultiWdt<'a> {
     }
 
     /// Returns the current MCWDT configuration.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a lower-limit action field holds the reserved value `3` (only possible if it was
+    /// written outside this driver).
     pub fn config(&self) -> Config {
-        unsafe {
-            let v = self.regs.mcwdt_config().read();
-            Config {
-                mode_16bit_0: core::mem::transmute::<u8, MatchAction>(v.wdt_mode0().get().0),
-                cascade_0_1: CascadeMode::from_bits(
-                    v.wdt_cascade0_1().get(),
-                    #[cfg(mxs40ssrss)]
-                    v.wdt_carry0_1().get(),
-                ),
-                clear_on_match_0: v.wdt_clear0().get(),
-                mode_16bit_1: core::mem::transmute::<u8, MatchAction>(v.wdt_mode1().get().0),
-                cascade_1_2: CascadeMode::from_bits(
-                    v.wdt_cascade1_2().get(),
-                    #[cfg(mxs40ssrss)]
-                    v.wdt_carry1_2().get(),
-                ),
-                clear_on_match_1: v.wdt_clear1().get(),
-                interrupt_bit_32bit: (v.wdt_mode2().get().0 != 0).then(|| v.wdt_bits2().get()),
+        let v = unsafe { self.regs.mcwdt_config().read() };
+        Config {
+            mode_16bit_0: match v.wdt_mode0().get() {
+                WdtMode0::NOTHING => MatchAction::None,
+                WdtMode0::INT => MatchAction::Interrupt,
+                WdtMode0::RESET => MatchAction::Reset,
+                WdtMode0::INT_THEN_RESET => MatchAction::InterruptThenReset,
+                _ => unreachable!(),
+            },
+            cascade_0_1: CascadeMode::from_bits(
+                v.wdt_cascade0_1().get(),
                 #[cfg(mxs40ssrss)]
-                lower_mode_16bit_0: core::mem::transmute::<u8, LowerMatchAction>(
-                    v.wdt_lower_mode0().get().0,
-                ),
+                v.wdt_carry0_1().get(),
+            ),
+            clear_on_match_0: v.wdt_clear0().get(),
+            mode_16bit_1: match v.wdt_mode1().get() {
+                WdtMode1::NOTHING => MatchAction::None,
+                WdtMode1::INT => MatchAction::Interrupt,
+                WdtMode1::RESET => MatchAction::Reset,
+                WdtMode1::INT_THEN_RESET => MatchAction::InterruptThenReset,
+                _ => unreachable!(),
+            },
+            cascade_1_2: CascadeMode::from_bits(
+                v.wdt_cascade1_2().get(),
                 #[cfg(mxs40ssrss)]
-                require_double_match_0_1: v.wdt_match0_1().get(),
-                #[cfg(mxs40ssrss)]
-                lower_mode_16bit_1: core::mem::transmute::<u8, LowerMatchAction>(
-                    v.wdt_lower_mode1().get().0,
-                ),
-                #[cfg(mxs40ssrss)]
-                require_double_match_1_2: v.wdt_match1_2().get(),
-            }
+                v.wdt_carry1_2().get(),
+            ),
+            clear_on_match_1: v.wdt_clear1().get(),
+            interrupt_bit_32bit: (v.wdt_mode2().get().0 != 0).then(|| v.wdt_bits2().get()),
+            #[cfg(mxs40ssrss)]
+            lower_mode_16bit_0: match v.wdt_lower_mode0().get() {
+                WdtLowerMode0::NOTHING => LowerMatchAction::None,
+                WdtLowerMode0::INT => LowerMatchAction::Interrupt,
+                WdtLowerMode0::RESET => LowerMatchAction::Reset,
+                _ => unreachable!("reserved MCWDT lower-limit action"),
+            },
+            #[cfg(mxs40ssrss)]
+            require_double_match_0_1: v.wdt_match0_1().get(),
+            #[cfg(mxs40ssrss)]
+            lower_mode_16bit_1: match v.wdt_lower_mode1().get() {
+                WdtLowerMode1::NOTHING => LowerMatchAction::None,
+                WdtLowerMode1::INT => LowerMatchAction::Interrupt,
+                WdtLowerMode1::RESET => LowerMatchAction::Reset,
+                _ => unreachable!("reserved MCWDT lower-limit action"),
+            },
+            #[cfg(mxs40ssrss)]
+            require_double_match_1_2: v.wdt_match1_2().get(),
         }
     }
 

@@ -117,13 +117,22 @@ impl<'a, Sec: Security> UnlockedWdt<'a, Sec> {
     }
 
     /// Returns the current WDT clock source.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `WDT_CLK_SEL` holds a reserved value or selects a clock source not supported by
+    /// this device (which the hardware documents as undefined behavior). This can only happen if
+    /// other firmware wrote such a value.
     #[cfg(mxs40ssrss)]
     pub fn clock_source(&self) -> ClockSource {
-        critical_section::with(|_cs| unsafe {
-            core::mem::transmute::<u8, ClockSource>(
-                regs::SRSS.wdt_ctl().read().wdt_clk_sel().get().0,
-            )
-        })
+        let sel = critical_section::with(|_cs| unsafe {
+            regs::SRSS.wdt_ctl().read().wdt_clk_sel().get()
+        });
+        match sel {
+            wdt_ctl::WdtClkSel::ILO => ClockSource::Ilo,
+            wdt_ctl::WdtClkSel::BAK => ClockSource::Backup,
+            _ => unreachable!("unsupported WDT clock source"),
+        }
     }
 
     /// Enables or disables the watchdog timer.
