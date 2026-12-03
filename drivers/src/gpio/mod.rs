@@ -217,6 +217,21 @@ pub enum IoSelector {
     /// GPIO registers control this pin.
     Gpio = 0,
 
+    /// GPIO controls 'out', DSI controls 'output enable'.
+    GpioDsi = 1,
+    /// DSI controls 'out' and 'output enable'.
+    DsiDsi = 2,
+    /// DSI controls 'out', GPIO controls 'output enable'.
+    DsiGpio = 3,
+    /// Analog mux bus A.
+    AmuxA = 4,
+    /// Analog mux bus B.
+    AmuxB = 5,
+    /// Analog mux bus A, DSI control.
+    AmuxADsi = 6,
+    /// Analog mux bus B, DSI control.
+    AmuxBDsi = 7,
+
     /// Active functionality 0 (see the datasheet for specific pin connectivity).
     Act0 = 8,
     /// Active functionality 1 (see the datasheet for specific pin connectivity).
@@ -574,6 +589,10 @@ impl<const PORT: u8, const PIN: u8, Mode: PinMode, Sec: Security> Pin<PORT, PIN,
     }
 
     /// Returns this pin's slew rate.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the hardware holds a reserved slew rate value (e.g. set by other firmware).
     pub fn slew_rate(&self) -> SlewRate {
         unsafe { self.as_erased_ref().slew_rate() }
     }
@@ -588,7 +607,11 @@ impl<const PORT: u8, const PIN: u8, Mode: PinMode, Sec: Security> Pin<PORT, PIN,
         self.as_erased().set_slew_rate_cs(slew_rate, cs);
     }
 
-    /// Returns this pin's slew rate.
+    /// Returns this pin's drive strength.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the hardware holds a reserved drive strength value (e.g. set by other firmware).
     pub fn drive_strength(&self) -> DriveStrength {
         unsafe { self.as_erased_ref().drive_strength() }
     }
@@ -990,6 +1013,10 @@ impl AnyPin<'_> {
     }
 
     /// Returns this pin's slew rate.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the hardware holds a reserved slew rate value (e.g. set by other firmware).
     pub fn slew_rate(&self) -> SlewRate {
         self.read().slew_rate()
     }
@@ -1005,6 +1032,10 @@ impl AnyPin<'_> {
     }
 
     /// Returns this pin's drive strength.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the hardware holds a reserved drive strength value (e.g. set by other firmware).
     pub fn drive_strength(&self) -> DriveStrength {
         self.read().drive_strength()
     }

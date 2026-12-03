@@ -260,20 +260,25 @@ pub struct PinAccess<'a, P, AccessType> {
 pub struct Read;
 pub struct Modify;
 
+/// A per-pin bitfield replicated across one or more port registers.
+///
+/// Pin `n`'s field starts at bit `n * pitch` of the concatenation of `regs` and is `width` bits
+/// wide. `pitch` may be larger than `width` when the hardware leaves reserved bits between pins.
 #[derive(Clone, Copy)]
 pub struct Field<const N: usize = 1> {
     regs: [Reg; N],
+    pitch: u8,
     width: u8,
 }
 impl<const N: usize> Field<N> {
     #[inline(always)]
     fn reg(&self, pin: u8) -> Reg {
-        self.regs[((pin * self.width) / 32) as usize]
+        self.regs[((pin * self.pitch) / 32) as usize]
     }
 
     #[inline(always)]
     fn shift(&self, pin: u8) -> u8 {
-        (self.width * pin) & 31
+        (self.pitch * pin) & 31
     }
 
     #[inline(always)]
@@ -281,30 +286,51 @@ impl<const N: usize> Field<N> {
         (1 << self.width) - 1
     }
 }
+/// A field whose per-pin pitch equals its width.
 const fn field(reg: Reg, width: u8) -> Field {
-    Field { regs: [reg], width }
+    Field {
+        regs: [reg],
+        pitch: width,
+        width,
+    }
 }
 
 const MODE: Field = field(Reg::Cfg, 4);
 const THRESHOLD: Field = field(Reg::CfgIn, 1);
 
+// MXS40IOSS: CFG_OUT.SLOWx, one bit per pin in bits [7:0].
+#[cfg(mxs40ioss)]
 const SLEW: Field = field(Reg::Slew, 1);
 
+// MXS40SIOSS: CFG_SLEW_EXT.SLEWx, a 3-bit field per pin at a 4-bit pitch.
+#[cfg(mxs40sioss)]
+const SLEW: Field = Field {
+    regs: [Reg::Slew],
+    pitch: 4,
+    width: 3,
+};
+
+// MXS40IOSS: CFG_OUT.DRIVE_SELx, a 2-bit field per pin in bits [31:16] (shifted down by 16 in
+// PortRegAccess).
 #[cfg(mxs40ioss)]
 const DRIVE_STRENGTH: Field = field(Reg::DriveStrength, 2);
 
+// MXS40SIOSS: CFG_DRIVE_EXT{0,1}.DRIVE_SEL_EXTx, a 5-bit field per pin at an 8-bit pitch.
 #[cfg(mxs40sioss)]
 const DRIVE_STRENGTH: Field<2> = Field {
     regs: [Reg::DriveStrength0, Reg::DriveStrength1],
-    width: 8,
+    pitch: 8,
+    width: 5,
 };
 
 const INTERRUPT_MASK: Field = field(Reg::IntrMask, 1);
 const INTERRUPT_EDGE: Field = field(Reg::IntrCfg, 2);
 
+// HSIOM PORT_SEL{0,1}.IOx_SEL: a 5-bit field per pin at an 8-bit pitch.
 const IO_SEL: Field<2> = Field {
     regs: [Reg::Sel0, Reg::Sel1],
-    width: 8,
+    pitch: 8,
+    width: 5,
 };
 
 #[cfg(trustzone)]
@@ -332,27 +358,63 @@ impl<P: PortAccess, AccessType> PinAccess<'_, P, AccessType> {
 
     pub fn mode(&self) -> (DriveMode, bool) {
         let mode = self.read(MODE);
+        // SAFETY: DriveMode has a variant for each of the 8 values of a 3-bit field.
         let drive_mode = unsafe { core::mem::transmute::<u32, DriveMode>(mode & 0x7) };
         let input_buffer = (mode & 0x8) != 0;
         (drive_mode, input_buffer)
     }
 
     pub fn threshold(&self) -> VtripMode {
-        unsafe { core::mem::transmute::<u32, VtripMode>(self.read(THRESHOLD)) }
+        match self.read(THRESHOLD) {
+            0 => VtripMode::Cmos,
+            _ => VtripMode::Ttl,
+        }
     }
+    /// Panics if the hardware holds a reserved slew rate value.
     pub fn slew_rate(&self) -> SlewRate {
-        unsafe { core::mem::transmute::<u32, SlewRate>(self.read(SLEW)) }
+        match self.read(SLEW) {
+            0 => SlewRate::Fast,
+            1 => SlewRate::Slow,
+            _ => unreachable!("reserved GPIO slew rate"),
+        }
     }
+    /// Panics if the hardware holds a reserved drive strength value.
     pub fn drive_strength(&self) -> DriveStrength {
-        unsafe { core::mem::transmute::<u32, DriveStrength>(self.read(DRIVE_STRENGTH)) }
+        match self.read(DRIVE_STRENGTH) {
+            #[cfg(mxs40ioss)]
+            0 => DriveStrength::Full,
+            #[cfg(mxs40ioss)]
+            1 => DriveStrength::Half,
+            #[cfg(mxs40ioss)]
+            2 => DriveStrength::Quarter,
+            #[cfg(mxs40ioss)]
+            3 => DriveStrength::Eighth,
+
+            #[cfg(mxs40sioss)]
+            0 => DriveStrength::_0,
+            #[cfg(mxs40sioss)]
+            1 => DriveStrength::_1,
+            #[cfg(mxs40sioss)]
+            2 => DriveStrength::_2,
+            #[cfg(mxs40sioss)]
+            3 => DriveStrength::_3,
+
+            _ => unreachable!("reserved GPIO drive strength"),
+        }
     }
     pub fn interrupt_mask(&self) -> bool {
         self.read(INTERRUPT_MASK) != 0
     }
     pub fn interrupt_edge(&self) -> InterruptEdge {
-        unsafe { core::mem::transmute::<u32, InterruptEdge>(self.read(INTERRUPT_EDGE)) }
+        match self.read(INTERRUPT_EDGE) {
+            0 => InterruptEdge::Disabled,
+            1 => InterruptEdge::Rising,
+            2 => InterruptEdge::Falling,
+            _ => InterruptEdge::RisingFalling,
+        }
     }
     pub fn io_sel(&self) -> IoSelector {
+        // SAFETY: IO_SEL is 5 bits wide and IoSelector has a variant for each of the 32 values.
         unsafe { core::mem::transmute::<u32, IoSelector>(self.read(IO_SEL)) }
     }
     #[cfg(trustzone)]
