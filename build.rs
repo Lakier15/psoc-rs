@@ -94,5 +94,66 @@ fn main() {
     fs::copy(&selected_memory_x, out_dir.join("memory.x"))
         .expect("failed to copy linker script to OUT_DIR");
 
+    // With `board-memory`, a board support crate puts its own board.x on the linker search path.
+    // Only one board.x may exist, so don't provide the default in that case. The board support
+    // crate checks DEP_PSOC_BOARD_MEMORY (`links = "psoc"`) to make sure this feature is enabled.
+    if std::env::var("CARGO_FEATURE_BOARD_MEMORY").is_ok() {
+        println!("cargo::metadata=board_memory=1");
+    } else {
+        let part_memory_x =
+            fs::read_to_string(&selected_memory_x).expect("failed to read the part's memory file");
+        let board_x =
+            if defines_region(&part_memory_x, "FLASH") && defines_region(&part_memory_x, "RAM") {
+                "/* Default board.x: no board-specific memory layout. */\n".to_string()
+            } else {
+                // The part's file leaves FLASH and RAM to the board. Without a board support crate,
+                // the link would fail with an unhelpful "memory region not defined: FLASH". Instead,
+                // define placeholder regions so that linking reaches this ASSERT and fails with a clear
+                // message. This only affects linking: `cargo check` without a board still works.
+                format!(
+                "/* Default board.x: {mpn} needs a board memory layout, but none was provided. */
+MEMORY {{ PSOC_NO_BOARD_MEMORY : ORIGIN = 0, LENGTH = 0x80000000 }}
+REGION_ALIAS(\"FLASH\", PSOC_NO_BOARD_MEMORY);
+REGION_ALIAS(\"RAM\", PSOC_NO_BOARD_MEMORY);
+ASSERT(0, \"
+ERROR(psoc): {mpn} does not define the FLASH and RAM memory regions: where
+the application lives depends on the board (e.g. external flash). Use a board support
+crate that provides a board.x memory layout and enables the `board-memory` feature of
+psoc (see ld/psoc.x and {}).\");
+",
+                selected_memory_x.display()
+            )
+            };
+        fs::write(out_dir.join("board.x"), board_x).expect("failed to write board.x to OUT_DIR");
+    }
+
     println!("cargo:rustc-link-search={}", out_dir.display());
+}
+
+/// Whether the linker script `script` defines the memory region `name`, either in a `MEMORY` block
+/// (`NAME (attrs) : ORIGIN = ...`) or with `REGION_ALIAS("NAME", ...)`.
+///
+/// This is a heuristic, not a linker script parser: comments are stripped, and then any `NAME`
+/// token directly followed by `:` or `(` (whitespace allowed), or `REGION_ALIAS("NAME"`, counts.
+/// It is good enough for the part files in ld/, which only contain MEMORY blocks and assignments.
+fn defines_region(script: &str, name: &str) -> bool {
+    // Strip /* */ comments.
+    let mut text = String::new();
+    let mut rest = script;
+    while let Some(start) = rest.find("/*") {
+        text.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        rest = after.find("*/").map_or("", |end| &after[end + 2..]);
+    }
+    text.push_str(rest);
+
+    let no_whitespace: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    if no_whitespace.contains(&format!("REGION_ALIAS(\"{name}\"")) {
+        return true;
+    }
+    let is_ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.match_indices(name).any(|(i, _)| {
+        !text[..i].ends_with(is_ident)
+            && text[i + name.len()..].trim_start().starts_with([':', '('])
+    })
 }

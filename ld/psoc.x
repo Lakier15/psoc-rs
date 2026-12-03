@@ -52,8 +52,16 @@
 */
 
 /* Provides information about the memory layout of the device */
-/* This will be provided by the user (see `memory.x`) or by a Board Support Crate */
+/* memory.x is the part's on-chip memory (ld/<die>/<part>.x). */
 INCLUDE memory.x
+/* board.x is the board's memory layout: it may add external memories (e.g. QSPI flash, PSRAM) and
+   pick the FLASH and RAM regions used below. With the `board-memory` feature of psoc, the board
+   support crate provides it; it then declares `links = "psoc-board"` (so only one crate in a build
+   can provide board.x) and its build script checks DEP_PSOC_BOARD_MEMORY (so a board.x is never
+   shadowed by psoc's default). Without the feature, psoc's build script provides a default board.x:
+   empty if the part's file defines FLASH and RAM itself, else one that fails the link with an
+   error asking for a board support crate. */
+INCLUDE board.x
 
 /* # Entry point = reset vector */
 EXTERN(__RESET_VECTOR);
@@ -90,8 +98,13 @@ EXTERN(__INTERRUPTS); /* `static` variable similar to `__EXCEPTIONS` */
    then the function this points to will be called before the RAM is initialized. */
 PROVIDE(__pre_init = DefaultPreInit);
 
-/* Load memory address of flash */
+/* Load memory address of flash. memory.x or board.x may override this, e.g. to program the image
+   through a different bus alias than the one it executes from. */
 PROVIDE(__FLASH_LMA = ORIGIN(FLASH));
+
+/* Alignment of the vector table. memory.x or board.x may override this (it must stay a power of
+   two at least as large as the vector table), e.g. when a boot header directly precedes the image. */
+PROVIDE(__VECTOR_TABLE_ALIGN = 0x2000);
 
 /* # Sections */
 SECTIONS
@@ -109,7 +122,7 @@ SECTIONS
   } > FLASH
 
   /* ### Vector table */
-  .vector_table : AT(__FLASH_LMA + ADDR(.vector_table) - ORIGIN(FLASH)) ALIGN(0x2000)
+  .vector_table : AT(__FLASH_LMA + ADDR(.vector_table) - ORIGIN(FLASH)) ALIGN(__VECTOR_TABLE_ALIGN)
   {
     __vector_table = .;
 
@@ -136,7 +149,9 @@ SECTIONS
     KEEP(*(.vector_table.interrupts)); /* this is the `__INTERRUPTS` symbol */
   } > FLASH
 
-  PROVIDE(_stext = ADDR(.vector_table) + SIZEOF(.vector_table));
+  /* 8-byte aligned: .text may contain 8-aligned input sections, and the vector table size is not
+     always a multiple of 8 (e.g. 0x354 bytes on PSOC Edge E84). */
+  PROVIDE(_stext = ALIGN(ADDR(.vector_table) + SIZEOF(.vector_table), 8));
 
   /* ### .text */
   .text _stext : AT(__FLASH_LMA + (ADDR(.text) - ORIGIN(FLASH)))
@@ -314,6 +329,12 @@ ERROR(cortex-m-rt): Interrupt vector table misalignment detected. The vector tab
 be aligned to the larger of:
 - 128 bytes
 - The next power of two greater than or equal to its size");
+
+/* The check above can pass by chance, when FLASH happens to be aligned enough. This one checks the
+   configuration itself (the linker already rejects an alignment that isn't a power of two). */
+ASSERT(__VECTOR_TABLE_ALIGN >= SIZEOF(.vector_table), "
+ERROR(psoc): __VECTOR_TABLE_ALIGN (set in memory.x or board.x) must be at least
+the size of the vector table");
 
 /* ## .text */
 ASSERT(ADDR(.vector_table) + SIZEOF(.vector_table) <= _stext, "

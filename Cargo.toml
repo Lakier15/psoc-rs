@@ -13,6 +13,9 @@ repository = "https://github.com/Infineon/psoc-rs"
 license = "Apache-2.0"
 categories = ["embedded"]
 keywords = ["embedded", "embedded-hal", "infineon", "psoc"]
+# Lets build.rs pass metadata (DEP_PSOC_*) to the build scripts of crates that depend on psoc
+# directly, e.g. DEP_PSOC_BOARD_MEMORY to board support crates. See the `board-memory` feature.
+links = "psoc"
 
 [package.metadata.docs.rs]
 features = ["device-psc3m5fds2afq1", "fault-handler", "defmt", "embassy-time"]
@@ -38,6 +41,13 @@ opt-level = "s"
 default = ["defmt"]
 
 boot-image = []
+# The board support crate provides board.x (external memories, FLASH/RAM selection) instead of the
+# default. See ld/psoc.x. Contract for a board support crate that provides board.x:
+# - enable this feature on its psoc dependency;
+# - declare `links = "psoc-board"`, so Cargo rejects two crates providing board.x in one build;
+# - in its build.rs, fail unless DEP_PSOC_BOARD_MEMORY is set (psoc sets it when this feature is
+#   enabled), then copy board.x into OUT_DIR and add OUT_DIR to the linker search path.
+board-memory = []
 fault-handler = ["psoc-drivers/fault-handler", "defmt"]
 
 defmt = ["dep:defmt", "psoc-drivers/defmt"]
