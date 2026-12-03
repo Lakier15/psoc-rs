@@ -6,9 +6,9 @@ edition = "2024"
 [dependencies]
 psoc-devices = { path = "../devices" }
 
-clap = { version = "4.6.1", features = ["derive"] }
-indicatif = "0.18.4"
-toml = "1.1.2"
+clap = { version = "4.6.10", features = ["derive"] }
+indicatif = "0.18.6"
+toml = "1.2.3"
 ---
 // Copyright (c) 2026, Infineon Technologies AG or an affiliate of Infineon Technologies AG.
 // SPDX-License-Identifier: Apache-2.0
